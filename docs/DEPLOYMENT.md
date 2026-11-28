@@ -306,7 +306,7 @@ The dev site has `HARITHMA_ENVIRONMENT=dev` in its `.env`: every page shows a ye
 
 1. Push to `dev` → tests run → the dev site is updated.
 2. Try it on https://dev.harithma.lk.
-3. When it's right, open a pull request from `dev` to `main` (GitHub → *Pull requests* → *New* → base `main`, compare `dev`). Tests run on the pull request.
+3. When it's right, open a pull request from `dev` to `main` (GitHub → *Pull requests* → *New* → base `main`, compare `dev`). It shows the test result from step 1; the pull request isn't tested again.
 4. *Merge* it → tests run again → production is backed up and updated. Production only accepts commits that are on `main`.
 
 **Dev site password:** nginx asks for it (file `/etc/nginx/harithma-dev.htpasswd`). To set or change it, on the server:
@@ -323,7 +323,7 @@ Then sign in to the browser prompt as `dev` with that password, and to the app i
 
 Pushing to `main` or `dev` runs `.github/workflows/ci.yaml` (`dev` deploys to the dev site with `deploy-dev`, the same steps below):
 
-1. **Tests** run on GitHub (Python 3.10, the pinned `requirements-dev.txt`). Pull requests run them too.
+1. **Tests** run on GitHub (Python 3.10, the pinned `requirements-dev.txt`). Pull requests aren't tested again: they show the result of the `dev` push they come from.
 2. If they pass, **Deploy** connects to the server over SSH and runs `deploy <commit>`. The server then:
    - checks the commit exists (nothing changes if not);
    - backs up the database to `/root/backups/predeploy/` (the last 20 are kept);
@@ -332,7 +332,7 @@ Pushing to `main` or `dev` runs `.github/workflows/ci.yaml` (`dev` deploys to th
    - if anything fails, puts the previous commit back and restarts. Database changes are not undone; restore the backup if needed.
 3. The workflow then checks the live site answers.
 
-Changes only to `docs/` or Markdown files do not deploy.
+Every push is tested and deployed, documentation-only changes included, so every `dev` commit has a test result a release can use.
 
 **Rolling back:** Actions → *Roll back* → *Run workflow*, and pick the site. Leave the commit empty for the version before the last deploy, or enter one. On the server: `sudo bash /opt/harithma-pos/deployment/rollback.sh [commit]`.
 
