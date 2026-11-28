@@ -10,7 +10,7 @@ Point-of-sale for Harithma Service Center: service jobs on the floor, invoices a
 | Production | `/opt/harithma-pos`, systemd service `harithma-pos` on port 8080, database `harithma_pos` (address in its `.env`) |
 | Dev site | `/opt/harithma-pos-dev`, user `harithmadev`, service `harithma-pos-dev` on port 8081, database `harithma_dev`, `HARITHMA_ENVIRONMENT=dev` |
 | Deploy logs | `/var/lib/harithma-deploy/history.jsonl` (production), `/var/lib/harithma-deploy-dev/history.jsonl` (dev); one JSON line per deploy, `"to":"<sha>"` |
-| Backups | Nightly at 21:00 UTC to `/root/backups/nightly` (14 days), before each deploy to `/root/backups/predeploy` (20). Each night `harithma-offsite` copies them, encrypted, to the shop's Google Drive (folder `HarithmaPOS-backups`; see `docs/DEPLOYMENT.md` "Off-server backups") |
+| Backups | Nightly at 21:00 UTC to `/root/backups/nightly` (14 days), before each deploy to `/root/backups/predeploy` (20). Each night `harithma-offsite` copies them, encrypted, to the shop's Google Drive (folder `HarithmaPOS-backups`; see `docs/DEPLOYMENT.md` section 4, "Google Drive backups") |
 | Docs | `docs/ROADMAP.md` (shipped and planned work), `docs/USER_GUIDE.md`, `docs/DEPLOYMENT.md` |
 
 ## Workflow for every change
