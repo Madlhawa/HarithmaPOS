@@ -414,6 +414,7 @@
             <div><dt>Disk</dt><dd>{{ size(srv.disk.used) }} of {{ size(srv.disk.total) }} used ({{ size(srv.disk.free) }} free)</dd></div>
             <div><dt>Database</dt><dd>{{ size(srv.db_size) }}</dd></div>
             <div><dt>Nightly backup</dt><dd>{% if srv.nightly_backup %}{{ ago(srv.nightly_backup.time) }} · {{ size(srv.nightly_backup.size) }}{% else %}{{ pill('bad', 'None found') }}{% endif %} · {{ srv.predeploy_backups or 0 }} pre-deploy copies</dd></div>
+            <div><dt>Google Drive copy</dt><dd>{% set off = srv.offsite_backup %}{% if not off or off.result == 'not_connected' %}{{ pill('warn', 'Not connected') }}{% elif off.last_success %}{{ ago(off.last_success) }}{% if off.result != 'ok' %} · {{ pill('bad', 'Last try failed') }}{% endif %} · {{ off.note }}{% else %}{{ pill('bad', 'Never worked') }} · {{ off.note }}{% endif %}</dd></div>
             <div><dt>HTTPS certificate</dt><dd>{% if srv.cert_days_left is not none %}{{ srv.cert_days_left }} days left (renews itself at 30){% else %}–{% endif %}</dd></div>
             <div><dt>System updates</dt><dd>{% if srv.updates_pending is none %}–{% else %}{{ srv.updates_pending }} waiting{% if srv.security_updates %}, {{ srv.security_updates }} security{% endif %}{% endif %}</dd></div>
             <div><dt>App started</dt><dd>{{ ago(app.last_start) }}</dd></div>

@@ -20,7 +20,7 @@ from harithmapos.timeutils import as_utc, local_today, to_local, utcnow
 DEFAULT_SNAPSHOT = '/var/lib/harithma-monitor/snapshot.json'
 STALE_AFTER = timedelta(minutes=15)
 ONLINE_WITHIN = timedelta(minutes=5)
-TIME_KEYS = {'time', 'last', 'started', 'updated', 'completed', 'collected_at', 'last_start', 'hour'}
+TIME_KEYS = {'time', 'last', 'started', 'updated', 'completed', 'collected_at', 'last_start', 'hour', 'last_success', 'last_run'}
 OUTCOMES = {
     'ok': ('Signed in', 'good'),
     'logout': ('Signed out', 'muted'),
@@ -197,6 +197,14 @@ def alerts(snap, users, now=None):
         out.append(('bad', 'No nightly database backup found.'))
     elif isinstance(nb_time, datetime) and now - nb_time > timedelta(hours=26):
         out.append(('bad', f'The last nightly backup is {int((now - nb_time).total_seconds() // 3600)} hours old.'))
+    offsite = srv.get('offsite_backup')
+    if offsite is not None or nightly:
+        last_ok = _parse_time((offsite or {}).get('last_success'))
+        if not offsite or offsite.get('result') == 'not_connected':
+            out.append(('warn', 'Backups are only on this server: connect the Google Drive copy (harithma-offsite-connect).'))
+        elif not isinstance(last_ok, datetime) or now - last_ok > timedelta(hours=50):
+            note = offsite.get('note') or ''
+            out.append(('bad', f'The Google Drive backup copy has not worked for over two days. {note}'.strip()))
     if srv.get('security_updates'):
         out.append(('warn', f"{srv['security_updates']} security update(s) waiting: run apt upgrade."))
     if srv.get('reboot_required'):

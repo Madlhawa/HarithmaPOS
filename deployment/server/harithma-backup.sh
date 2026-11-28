@@ -12,3 +12,9 @@ pg_restore --list "$FILE.part" > /dev/null
 mv "$FILE.part" "$FILE"
 find "$DIR" -name 'harithma_pos_*.dump' -mtime +14 -delete
 echo "Backup ok: $FILE ($(du -h "$FILE" | cut -f1))"
+
+# Then copy it off this server, to Google Drive (encrypted). A failure there is logged
+# and shown on the developer page, but the local backup above still counts.
+if [[ -x /usr/local/bin/harithma-offsite ]]; then
+    /usr/local/bin/harithma-offsite || echo "Off-site copy did not finish (see above)."
+fi
