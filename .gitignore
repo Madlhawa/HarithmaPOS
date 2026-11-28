@@ -92,3 +92,6 @@ harithmapos/static/images/user_images/*.png
 
 # coverage reports
 htmlcov/
+# Claude Code: per-machine state and personal settings
+.claude/state/
+.claude/settings.local.json

@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""PreToolUse hook for Bash: refuse the commands that went wrong before.
+
+1. `flask db upgrade|downgrade|stamp` outside .claude/scripts/migtest.sh
+   (on 16 Nov a migration meant for a copy ran on the live database).
+2. `git push` unless the code being pushed passed the whole test suite
+   (.claude/scripts/run-tests.sh records it); changes to *.md files are allowed.
+3. Commands that print secrets: `cat`/`less`/... of a .env file, bare `printenv`,
+   `env` or `set`.
+
+Exit 2 with a message on stderr blocks the command and tells Claude why.
+Anything unexpected inside the hook lets the command through (exit 0), so a bug
+here can't stop all work; the guards are a safety net, not the only check
+(CI still runs the tests before every deploy).
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+
+SEP = r'(?:^|[;&|(]\s*|\bthen\s+|\bdo\s+)'          # start of a command within a line
+
+
+def block(message):
+    print(message, file=sys.stderr)
+    sys.exit(2)
+
+
+def check_flask_db(command):
+    if 'migtest.sh' in command:
+        return
+    if re.search(r'\bflask\b[^;&|\n]*\bdb\s+(upgrade|downgrade|stamp)\b', command) or \
+       re.search(r'\balembic\b[^;&|\n]*\b(upgrade|downgrade|stamp)\b', command):
+        block("Blocked: `flask db upgrade/downgrade/stamp` changes a database, and outside the guarded "
+              "script it can reach the live one. Test migrations on a copy with "
+              "`.claude/scripts/migtest.sh` (see /migtest). Deploys run the live migration.")
+
+
+def _git(repo, *args, env=None):
+    return subprocess.run(['git', '-C', repo, *args], capture_output=True, text=True, env=env)
+
+
+def _head_tree(repo):
+    """Tree id of what `git push` would push: the tree of HEAD."""
+    out = _git(repo, 'rev-parse', 'HEAD^{tree}')
+    return out.stdout.strip() if out.returncode == 0 else None
+
+
+def check_git_push(command, repo):
+    if not re.search(SEP + r'git\s+(?:-C\s+\S+\s+)?push\b', command):
+        return
+    marker = os.path.join(repo, '.claude', 'state', 'tests-passed-tree')
+    try:
+        with open(marker) as f:
+            tested = f.read().strip()
+    except OSError:
+        block("Blocked: git push needs a passing run of the whole test suite first. "
+              "Run `.claude/scripts/run-tests.sh` (in the background, ~4 minutes), then push.")
+    head = _head_tree(repo)
+    if head is None or head == tested:
+        return
+    changed = _git(repo, 'diff', '--name-only', tested, head)
+    if changed.returncode != 0:
+        block("Blocked: git push: could not compare the commit with the code that passed the tests. "
+              "Run `.claude/scripts/run-tests.sh` again, then push.")
+    files = [f for f in changed.stdout.split('\n') if f]
+    not_docs = [f for f in files if not f.endswith('.md')]
+    if not_docs:
+        shown = ', '.join(not_docs[:8]) + (' ...' if len(not_docs) > 8 else '')
+        block("Blocked: git push: these files changed since the last passing test run: " + shown +
+              ". Run `.claude/scripts/run-tests.sh` again, then push.")
+
+
+def check_secrets(command):
+    if re.search(r'\b(cat|less|more|head|tail|bat|strings|xxd|od)\b[^;&|\n]*\.env\b', command):
+        block("Blocked: that would print a .env file, which holds secrets. Load it without printing: "
+              "`set -a; . /opt/harithma-pos/.env; set +a`, and use the variables. To see only the names: "
+              "`grep -o '^[A-Z_]*=' /opt/harithma-pos/.env`.")
+    if re.search(SEP + r'(printenv|env|set)\s*(?:$|[;&|)>])', command, re.M):
+        block("Blocked: a bare `printenv`, `env` or `set` prints every environment variable, secrets included. "
+              "Print only the variable you need, by name, and never a secret one.")
+
+
+def main():
+    try:
+        data = json.load(sys.stdin)
+    except Exception:
+        return
+    if data.get('tool_name') != 'Bash':
+        return
+    command = (data.get('tool_input') or {}).get('command') or ''
+    repo = os.environ.get('CLAUDE_PROJECT_DIR') or os.getcwd()
+    check_flask_db(command)
+    check_secrets(command)
+    check_git_push(command, repo)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as exc:          # never let a bug in the guard stop all work
+        print(f"guard_bash.py: skipped after an internal error: {exc}", file=sys.stderr)
+    sys.exit(0)
