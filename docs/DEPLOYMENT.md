@@ -111,6 +111,8 @@ On the server: nightly backups in `/root/backups/nightly` (14 days), pre-deploy 
 
 **Checking it:** the developer page shows "Google Drive copy" (when it last worked) and warns if it hasn't worked for two days. The log is `/var/log/harithma-backup.log`. List what's in Drive: `sudo rclone lsf gdrive-crypt:nightly`.
 
+**A test or spare server** connected to Drive copies its own nightly backups into the same folder, and `--restore-from-drive latest` could later pick one of them. Before keeping such a server running, disconnect it: `sudo rm /root/.config/rclone/rclone.conf` on that server (the live server's connection is separate and keeps working). Delete any test copies from the Drive folder by name: `sudo rclone deletefile gdrive-crypt:nightly/<name>`.
+
 **If a code was shared by mistake:** signed in as the shop's account, open https://myaccount.google.com/connections → *Harithma backups* → delete the connection, then run `sudo harithma-offsite-connect` again.
 
 **Restoring by hand** (the deploy script does this for you with `--restore-from-drive`):

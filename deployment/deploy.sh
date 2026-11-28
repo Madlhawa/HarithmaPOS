@@ -563,10 +563,11 @@ fi
 
 # ---------------------------------------------------------------- backups
 step "First backup and the Google Drive copy"
+LOG_FROM=$(( $(wc -l < /var/log/harithma-backup.log 2>/dev/null || echo 0) + 1 ))
 if /usr/local/bin/harithma-backup >> /var/log/harithma-backup.log 2>&1; then
-    tail -n 3 /var/log/harithma-backup.log | sed 's/^/  /'
+    tail -n +"$LOG_FROM" /var/log/harithma-backup.log | sed 's/^/  /'
 else
-    tail -n 5 /var/log/harithma-backup.log | sed 's/^/  /'
+    tail -n +"$LOG_FROM" /var/log/harithma-backup.log | tail -n 8 | sed 's/^/  /'
     need "The first backup failed: see /var/log/harithma-backup.log"
 fi
 if ! drive_connected; then
