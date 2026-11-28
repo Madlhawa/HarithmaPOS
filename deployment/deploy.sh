@@ -381,9 +381,21 @@ CERTBOT_LIB=/usr/lib/python3/dist-packages
     "$CERTBOT_LIB/certbot_nginx/_internal/tls_configs/options-ssl-nginx.conf" /etc/letsencrypt/options-ssl-nginx.conf
 [[ -f /etc/letsencrypt/ssl-dhparams.pem ]] || install -D -m 644 "$CERTBOT_LIB/certbot/ssl-dhparams.pem" /etc/letsencrypt/ssl-dhparams.pem
 certificate() {   # $1 = name: get a Let's Encrypt certificate (webroot; nginx serves the challenge)
-    local contact=(--register-unsafely-without-email)
+    local contact=(--register-unsafely-without-email) out
     [[ -z "$EMAIL" ]] || contact=(-m "$EMAIL")
-    certbot certonly --webroot -w /var/www/html -d "$1" --non-interactive --agree-tos "${contact[@]}"
+    if out=$(certbot certonly --webroot -w /var/www/html -d "$1" --non-interactive --agree-tos "${contact[@]}" 2>&1); then
+        printf '%s\n' "$out" | grep -E 'Successfully|Certificate not yet due|expires on' || true
+        return 0
+    fi
+    printf '%s\n' "$out" | grep -vE '^\s*$|Saving debug log|^Ask for help' | sed 's/^/  certbot: /'
+    local seen
+    seen=$(printf '%s\n' "$out" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+:' | head -1 | tr -d :)
+    if [[ -n "$seen" && "$seen" != "$SERVER_IP" ]]; then
+        need "Let's Encrypt still sees $1 at $seen, not this server ($SERVER_IP): the DNS change hasn't reached everywhere yet. Check the A record points to $SERVER_IP, wait up to an hour (records are cached), then run this script again. Let's Encrypt allows only 5 failed tries an hour per name, so don't retry straight away."
+    else
+        need "certbot could not get a certificate for $1 (its message is above, marked certbot:). Fix it, then run this script again."
+    fi
+    return 1
 }
 install -d -m 755 /etc/letsencrypt/renewal-hooks/deploy
 printf '#!/bin/sh\n# Load renewed certificates.\nsystemctl reload nginx\n' > /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
@@ -400,7 +412,7 @@ if [[ -z "$DOMAIN" ]]; then
 elif [[ $HTTPS == no ]]; then
     if reaches_here "$DOMAIN"; then
         step "HTTPS certificate for $DOMAIN"
-        certificate "$DOMAIN" && HTTPS=yes || need "certbot could not get a certificate for $DOMAIN (see its message above). Fix it, then run this script again."
+        certificate "$DOMAIN" && HTTPS=yes || true
     else
         need "DNS: http://$DOMAIN does not reach this server yet. At your DNS provider (DigitalOcean: Networking → Domains), make the A record for $DOMAIN point to $SERVER_IP (docs/DEPLOYMENT.md section 2), wait a few minutes, then run this script again. Until then the site is plain HTTP on http://$SERVER_IP."
     fi
@@ -511,8 +523,7 @@ EOF
     else
         dev_site nginx-dev-http.conf || true   # plain HTTP, behind the password, until the certificate exists
         if reaches_here "$DEV_DOMAIN"; then
-            certificate "$DEV_DOMAIN" && DEV_HTTPS=yes \
-                || need "certbot could not get a certificate for $DEV_DOMAIN (see its message above). Fix it, then run this script again."
+            certificate "$DEV_DOMAIN" && DEV_HTTPS=yes || true
         else
             need "DNS: http://$DEV_DOMAIN does not reach this server yet. Add an A record for $DEV_DOMAIN pointing to $SERVER_IP at your DNS provider (docs/DEPLOYMENT.md section 2), wait a few minutes, then run this script again. Until then the dev site is plain HTTP."
         fi
