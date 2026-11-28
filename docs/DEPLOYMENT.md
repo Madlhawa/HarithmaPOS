@@ -287,9 +287,41 @@ sudo systemctl status harithma-pos
 sudo bash /opt/harithma-pos/deployment/update.sh
 ```
 
+### Two sites: production and dev
+
+Both run on the same server, each with its own folder, Linux user, service, database and port:
+
+| | Production | Dev site |
+|---|---|---|
+| Address | https://harithma.lk | https://dev.harithma.lk (asks for its own password first) |
+| Branch | `main` | `dev` |
+| Folder / user | `/opt/harithma-pos` / `harithma` | `/opt/harithma-pos-dev` / `harithmadev` |
+| Service / port | `harithma-pos` / 8080 | `harithma-pos-dev` / 8081 (1 worker, at most 300 MB) |
+| Database | `harithma_pos` | `harithma_dev` (owner `harithma_dev_user`) |
+| Deploy log | `/var/lib/harithma-deploy/` | `/var/lib/harithma-deploy-dev/` |
+
+The dev site has `HARITHMA_ENVIRONMENT=dev` in its `.env`: every page shows a yellow "Dev site" bar and **no SMS is ever sent** from it.
+
+**How a change reaches the shop:**
+
+1. Push to `dev` → tests run → the dev site is updated.
+2. Try it on https://dev.harithma.lk.
+3. When it's right, open a pull request from `dev` to `main` (GitHub → *Pull requests* → *New* → base `main`, compare `dev`). Tests run on the pull request.
+4. *Merge* it → tests run again → production is backed up and updated. Production only accepts commits that are on `main`.
+
+**Dev site password:** nginx asks for it (file `/etc/nginx/harithma-dev.htpasswd`). To set or change it, on the server:
+
+```bash
+printf 'dev:%s\n' "$(openssl passwd -apr1)" | sudo tee /etc/nginx/harithma-dev.htpasswd > /dev/null && sudo chown root:www-data /etc/nginx/harithma-dev.htpasswd && sudo chmod 640 /etc/nginx/harithma-dev.htpasswd
+```
+
+Then sign in to the browser prompt as `dev` with that password, and to the app itself with your normal account.
+
+**Fresh start (28 Nov 2026):** production was emptied before going live at the shop. It kept only the user accounts and the Settings page. The data from before is the dev site's starting copy, and also in `harithma_pos_before_fresh_start` and `/root/backups/before-fresh-start/`.
+
 ### Continuous deployment (GitHub Actions)
 
-Pushing to `main` runs `.github/workflows/ci.yaml`:
+Pushing to `main` or `dev` runs `.github/workflows/ci.yaml` (`dev` deploys to the dev site with `deploy-dev`, the same steps below):
 
 1. **Tests** run on GitHub (Python 3.10, the pinned `requirements-dev.txt`). Pull requests run them too.
 2. If they pass, **Deploy** connects to the server over SSH and runs `deploy <commit>`. The server then:
@@ -302,7 +334,7 @@ Pushing to `main` runs `.github/workflows/ci.yaml`:
 
 Changes only to `docs/` or Markdown files do not deploy.
 
-**Rolling back:** Actions → *Roll back* → *Run workflow*. Leave the commit empty for the version before the last deploy, or enter one. On the server: `sudo bash /opt/harithma-pos/deployment/rollback.sh [commit]`.
+**Rolling back:** Actions → *Roll back* → *Run workflow*, and pick the site. Leave the commit empty for the version before the last deploy, or enter one. On the server: `sudo bash /opt/harithma-pos/deployment/rollback.sh [commit]`.
 
 **How the server side is set up** (all done once; repeat only to rebuild the server):
 

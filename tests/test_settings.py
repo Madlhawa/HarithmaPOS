@@ -145,6 +145,26 @@ def test_sms_switched_off_sends_nothing(owner, app, monkeypatch):
             utils.send_sms('0771234567', 'hello', raise_errors=True)
 
 
+def test_dev_site_never_sends_sms(owner, app, monkeypatch):
+    monkeypatch.setattr(utils.requests, 'get', lambda *a, **k: pytest.fail('SMS should not be sent'))
+    owner.post('/app/settings/sms', data=sms_form())
+    monkeypatch.setattr(config, 'IS_DEV_SITE', True)
+    with app.test_request_context():
+        assert not utils.sms_ready()
+        with pytest.raises(utils.ServiceError, match='dev site'):
+            utils.send_sms('0771234567', 'hello', raise_errors=True)
+
+
+def test_dev_site_banner_only_on_dev(owner, monkeypatch):
+    assert b'dev-site-banner' not in owner.get('/app/dashboard').data
+    monkeypatch.setattr(config, 'IS_DEV_SITE', True)
+    owner.application.jinja_env.globals['IS_DEV_SITE'] = True
+    try:
+        assert b'dev-site-banner' in owner.get('/app/dashboard').data
+    finally:
+        owner.application.jinja_env.globals['IS_DEV_SITE'] = False
+
+
 class FakeSMTP:
     instances = []
 

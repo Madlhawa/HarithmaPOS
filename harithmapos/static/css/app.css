@@ -1334,3 +1334,12 @@ tr.is-reversed td.num, .history li.is-reversed .num { text-decoration: line-thro
 .doc-badge.is-void { background: var(--h-red-soft); color: var(--h-red); border-color: transparent; }
 .void-banner { border-left: 3px solid var(--h-red); }
 
+
+/* The dev site (dev.harithma.lk) says so on every page. */
+.dev-site-banner {
+    position: sticky; top: 0; z-index: 1080;
+    padding: .3rem 1rem; text-align: center;
+    font-weight: 600; font-size: .85rem;
+    color: #1f1600; background: #ffc83d;
+}
+@media print { .dev-site-banner { display: none; } }

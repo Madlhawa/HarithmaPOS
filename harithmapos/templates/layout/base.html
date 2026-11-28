@@ -5,7 +5,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ title or 'Harithma' }} - Harithma POS</title>
+    <title>{% if IS_DEV_SITE %}DEV · {% endif %}{{ title or 'Harithma' }} - Harithma POS</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,6 +19,7 @@
     {% block head %}{% endblock %}
 </head>
 <body data-currency="{{ CURRENCY }}" {% if idle_limit_seconds() %}data-idle-seconds="{{ idle_limit_seconds() }}" {% endif %}{% block body_attrs %}{% endblock %}>
+{% if IS_DEV_SITE %}<div class="dev-site-banner" role="note">Dev site: test copy. Changes here don't touch the shop's real data, and no SMS is sent.</div>{% endif %}
 {% block shell %}
 {% set ep = request.endpoint or '' %}
 {% macro nav_link(endpoint, icon, label, active) -%}

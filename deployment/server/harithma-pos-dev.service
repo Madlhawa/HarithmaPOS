@@ -1,0 +1,21 @@
+# The dev site (dev.harithma.lk): branch dev, database harithma_dev, port 8081.
+# Install: sudo install -m 644 deployment/server/harithma-pos-dev.service /etc/systemd/system/
+[Unit]
+Description=Harithma POS dev site (Gunicorn)
+After=network.target postgresql.service
+
+[Service]
+User=harithmadev
+Group=harithmadev
+WorkingDirectory=/opt/harithma-pos-dev
+Environment="PATH=/opt/harithma-pos-dev/venv/bin"
+EnvironmentFile=/opt/harithma-pos-dev/.env
+# Same settings as production, but one small worker on its own port.
+ExecStart=/opt/harithma-pos-dev/venv/bin/gunicorn --config /opt/harithma-pos-dev/gunicorn_config.py --bind 127.0.0.1:8081 --workers 1 --threads 4 app:app
+Restart=always
+RestartSec=10
+# The dev site must never starve production of memory.
+MemoryMax=300M
+
+[Install]
+WantedBy=multi-user.target

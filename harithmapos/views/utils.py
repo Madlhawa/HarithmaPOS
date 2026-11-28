@@ -146,7 +146,7 @@ class ServiceError(Exception):
 
 
 def sms_ready():
-    return bool(app_settings.get('sms_enabled')
+    return bool(not config.IS_DEV_SITE and app_settings.get('sms_enabled')
                 and app_settings.get('notifylk_user_id') and app_settings.get('notifylk_api_key'))
 
 
@@ -164,6 +164,9 @@ def send_sms(recipient, message, raise_errors=False):
     number = normalize_phone(recipient)
     if not number or len(number) != 9 or set(number) == {'0'}:
         return fail("That is not a usable phone number.")
+    if config.IS_DEV_SITE:
+        logger.info("Dev site: SMS not sent: %s", message)
+        return fail("This is the dev site: SMS is never sent from here.")
     if not app_settings.get('sms_enabled'):
         return fail("SMS is switched off in Settings.")
     if not (app_settings.get('notifylk_user_id') and app_settings.get('notifylk_api_key')):

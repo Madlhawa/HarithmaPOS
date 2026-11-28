@@ -1,4 +1,6 @@
-# Tests every push and pull request. On main, a green run deploys that exact commit.
+# Tests every push and pull request. A green run deploys that exact commit:
+# the dev branch to the dev site (dev.harithma.lk), main to production (harithma.lk).
+# A release is a pull request from dev to main; merging it deploys to production.
 #
 # Needs one repository secret: DEPLOY_SSH_KEY (Settings → Secrets and variables → Actions).
 # Its public half is in /root/.ssh/authorized_keys on the server, locked to
@@ -7,10 +9,10 @@ name: Test and deploy
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
     paths-ignore: ['docs/**', '**.md']
   pull_request:
-    branches: [main]
+    branches: [main, dev]
   workflow_dispatch:
 
 permissions:
@@ -66,17 +68,20 @@ jobs:
           PY
 
   deploy:
-    name: Deploy to harithma.lk
+    name: Deploy to ${{ github.ref == 'refs/heads/main' && 'harithma.lk' || 'dev.harithma.lk' }}
     needs: test
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
-      group: production
+      group: ${{ github.ref == 'refs/heads/main' && 'production' || 'dev' }}
       cancel-in-progress: false
     environment:
-      name: production
-      url: https://${{ vars.DEPLOY_HOST || 'harithma.lk' }}
+      name: ${{ github.ref == 'refs/heads/main' && 'production' || 'dev' }}
+      url: https://${{ github.ref == 'refs/heads/main' && 'harithma.lk' || 'dev.harithma.lk' }}
+    env:
+      DEPLOY_ACTION: ${{ github.ref == 'refs/heads/main' && 'deploy' || 'deploy-dev' }}
+      SITE_HOST: ${{ github.ref == 'refs/heads/main' && 'harithma.lk' || 'dev.harithma.lk' }}
     steps:
       - name: Set up SSH
         env:
@@ -92,6 +97,10 @@ jobs:
           # The server's own key, so the connection cannot be intercepted.
           printf '%s %s\n' "$DEPLOY_HOST" "$DEPLOY_HOST_KEY" > ~/.ssh/known_hosts
       - name: Deploy ${{ github.sha }}
-        run: ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes root@"$DEPLOY_HOST" "deploy ${{ github.sha }} ${{ needs.test.outputs.passed || 0 }} ${{ needs.test.outputs.failed || 0 }} ${{ needs.test.outputs.skipped || 0 }} ${{ needs.test.outputs.seconds || 0 }} ${{ github.run_id }}"
+        run: ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes root@"$DEPLOY_HOST" "$DEPLOY_ACTION ${{ github.sha }} ${{ needs.test.outputs.passed || 0 }} ${{ needs.test.outputs.failed || 0 }} ${{ needs.test.outputs.skipped || 0 }} ${{ needs.test.outputs.seconds || 0 }} ${{ github.run_id }}"
       - name: Check the live site
-        run: curl -fsS -o /dev/null --retry 5 --retry-delay 3 --retry-all-errors "https://$DEPLOY_HOST/app/login"
+        # The dev site asks for its own password first (401), which still shows it is up.
+        run: |
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --retry 5 --retry-delay 3 --retry-all-errors "https://$SITE_HOST/app/login")
+          echo "https://$SITE_HOST/app/login answered $code"
+          [[ "$code" == 200 || ( "$SITE_HOST" != harithma.lk && "$code" == 401 ) ]]
