@@ -357,12 +357,29 @@ step "Web server"
 mkdir -p /var/www/harithma /var/www/html
 install -m 644 "$SRC/429.html" /var/www/harithma/429.html
 rm -f /etc/nginx/sites-enabled/default
-nginx_site() {   # $1 = template
-    sed "s/__DOMAIN__/${DOMAIN:-_}/g" "$SRC/$1" > /etc/nginx/sites-available/harithma-pos
-    ln -sf /etc/nginx/sites-available/harithma-pos /etc/nginx/sites-enabled/harithma-pos
-    nginx -t -q
-    systemctl reload nginx || systemctl restart nginx
+nginx_apply() {   # $1 = template, $2 = site name, $3 = sed expression: install, check, reload; undo if nginx refuses it
+    local target=/etc/nginx/sites-available/$2 backup
+    backup=$(mktemp)
+    [[ -f "$target" ]] && cp -p "$target" "$backup" || : > "$backup"
+    sed "$3" "$SRC/$1" > "$target"
+    ln -sf "$target" "/etc/nginx/sites-enabled/$2"
+    if nginx -t -q 2>/tmp/nginx-test.$$; then
+        rm -f "$backup" /tmp/nginx-test.$$
+        systemctl reload nginx || systemctl restart nginx
+        return 0
+    fi
+    cat /tmp/nginx-test.$$; rm -f /tmp/nginx-test.$$
+    if [[ -s "$backup" ]]; then mv "$backup" "$target"; else rm -f "$target" "/etc/nginx/sites-enabled/$2" "$backup"; fi
+    need "nginx refused the new $2 settings ($1; error above), so the previous ones were kept. Fix it, then run this script again."
+    return 1
 }
+nginx_site() { nginx_apply "$1" harithma-pos "s/__DOMAIN__/${DOMAIN:-_}/g"; }
+# The TLS settings nginx-https.conf and nginx-dev.conf include. certbot's nginx method
+# writes them; the webroot method used here doesn't, so copy certbot's own defaults.
+CERTBOT_LIB=/usr/lib/python3/dist-packages
+[[ -f /etc/letsencrypt/options-ssl-nginx.conf ]] || install -D -m 644 \
+    "$CERTBOT_LIB/certbot_nginx/_internal/tls_configs/options-ssl-nginx.conf" /etc/letsencrypt/options-ssl-nginx.conf
+[[ -f /etc/letsencrypt/ssl-dhparams.pem ]] || install -D -m 644 "$CERTBOT_LIB/certbot/ssl-dhparams.pem" /etc/letsencrypt/ssl-dhparams.pem
 certificate() {   # $1 = name: get a Let's Encrypt certificate (webroot; nginx serves the challenge)
     local contact=(--register-unsafely-without-email)
     [[ -z "$EMAIL" ]] || contact=(-m "$EMAIL")
@@ -376,7 +393,7 @@ HTTPS=no
 if [[ -n "$DOMAIN" && -f "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" ]]; then
     HTTPS=yes
 else
-    nginx_site nginx-http.conf
+    nginx_site nginx-http.conf || true
 fi
 if [[ -z "$DOMAIN" ]]; then
     need "No --domain given: the site is plain HTTP on http://$SERVER_IP (testing only). For the real site, point the domain's DNS here and run again with --domain NAME."
@@ -388,8 +405,10 @@ elif [[ $HTTPS == no ]]; then
         need "DNS: http://$DOMAIN does not reach this server yet. At your DNS provider (DigitalOcean: Networking → Domains), make the A record for $DOMAIN point to $SERVER_IP (docs/DEPLOYMENT.md section 2), wait a few minutes, then run this script again. Until then the site is plain HTTP on http://$SERVER_IP."
     fi
 fi
+if [[ $HTTPS == yes ]] && ! nginx_site nginx-https.conf; then
+    HTTPS=no
+fi
 if [[ $HTTPS == yes ]]; then
-    nginx_site nginx-https.conf
     if [[ "$(env_get "$APP_DIR/.env" HARITHMA_COOKIE_SECURE)" != true ]]; then
         env_set "$APP_DIR/.env" HARITHMA_COOKIE_SECURE true
         systemctl restart "$SERVICE"
@@ -485,16 +504,12 @@ EOF
     fi
     chown root:www-data "$DEV_HTPASSWD"
     chmod 640 "$DEV_HTPASSWD"
-    dev_site() {   # $1 = template. The dev name always goes to the dev site, never production.
-        sed "s/__DEV_DOMAIN__/$DEV_DOMAIN/g" "$SRC/$1" > /etc/nginx/sites-available/harithma-pos-dev
-        ln -sf /etc/nginx/sites-available/harithma-pos-dev /etc/nginx/sites-enabled/harithma-pos-dev
-        nginx -t -q && { systemctl reload nginx || systemctl restart nginx; }
-    }
+    dev_site() { nginx_apply "$1" harithma-pos-dev "s/__DEV_DOMAIN__/$DEV_DOMAIN/g"; }   # never falls through to production
     DEV_HTTPS=no
     if [[ -f "/etc/letsencrypt/live/$DEV_DOMAIN/fullchain.pem" ]]; then
         DEV_HTTPS=yes
     else
-        dev_site nginx-dev-http.conf   # plain HTTP, behind the password, until the certificate exists
+        dev_site nginx-dev-http.conf || true   # plain HTTP, behind the password, until the certificate exists
         if reaches_here "$DEV_DOMAIN"; then
             certificate "$DEV_DOMAIN" && DEV_HTTPS=yes \
                 || need "certbot could not get a certificate for $DEV_DOMAIN (see its message above). Fix it, then run this script again."
@@ -502,8 +517,10 @@ EOF
             need "DNS: http://$DEV_DOMAIN does not reach this server yet. Add an A record for $DEV_DOMAIN pointing to $SERVER_IP at your DNS provider (docs/DEPLOYMENT.md section 2), wait a few minutes, then run this script again. Until then the dev site is plain HTTP."
         fi
     fi
+    if [[ $DEV_HTTPS == yes ]] && ! dev_site nginx-dev.conf; then
+        DEV_HTTPS=no
+    fi
     if [[ $DEV_HTTPS == yes ]]; then
-        dev_site nginx-dev.conf
         if [[ "$(env_get "$DEV_DIR/.env" HARITHMA_COOKIE_SECURE)" != true ]]; then
             env_set "$DEV_DIR/.env" HARITHMA_COOKIE_SECURE true
             systemctl restart "$DEV_SERVICE"
