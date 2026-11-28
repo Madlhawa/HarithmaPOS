@@ -1,0 +1,70 @@
+{#- The public privacy page (https://harithma.lk/privacy). Self-contained like index.html. -#}
+{%- set name = BUSINESS.name or 'Harithma Service Center' -%}
+{%- set address = BUSINESS.address or 'Godigamuwa Road, Dunagaha' -%}
+{%- set phone = BUSINESS.phone or '031-2246341' -%}
+{%- set email = 'Harithma.racing@gmail.com' -%}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Privacy | {{ name }}</title>
+    <meta name="description" content="What {{ name }} keeps about you and your vehicle, and why.">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/logo-mark.svg') }}">
+    <style>
+        :root { --ink: #071226; --muted: #4a5568; --line: #e2e8f0; --blue: #2f6fe0; --bg: #ffffff; }
+        @media (prefers-color-scheme: dark) {
+            :root { --ink: #e8edf7; --muted: #a9b4c8; --line: #24324f; --blue: #6ea2ff; --bg: #071226; }
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+        main { max-width: 720px; margin: 0 auto; padding: 32px 16px 48px; }
+        a { color: var(--blue); }
+        h1 { font-size: 1.9rem; line-height: 1.2; margin: 8px 0 4px; }
+        h2 { font-size: 1.15rem; margin: 28px 0 6px; }
+        p, li { color: var(--ink); }
+        .muted { color: var(--muted); font-size: .92rem; }
+        ul { padding-left: 1.2rem; }
+        footer { border-top: 1px solid var(--line); margin-top: 36px; padding-top: 16px; }
+    </style>
+</head>
+<body>
+<main>
+    <p class="muted"><a href="{{ url_for('main_blueprint.home') }}">&larr; {{ name }}</a></p>
+    <h1>Privacy</h1>
+    <p class="muted">Last updated 28 November 2026</p>
+
+    <p>This page explains what {{ name }} ({{ address }}) keeps about you when we look after your vehicle, why we keep it, and who else sees it.</p>
+
+    <h2>What we keep</h2>
+    <ul>
+        <li>Your name, phone number and, if you give them, your address and email.</li>
+        <li>Your vehicle's number plate and type.</li>
+        <li>The services and items on each visit, what you paid and how.</li>
+    </ul>
+
+    <h2>Why we keep it</h2>
+    <ul>
+        <li>To do the work you ask for and give you a receipt.</li>
+        <li>To text you when we start and finish your vehicle, with a link to see its progress.</li>
+        <li>To know your vehicle's history next time, and to keep our accounts.</li>
+    </ul>
+    <p>We don't sell your details, and we don't use them for advertising.</p>
+
+    <h2>Who else sees it</h2>
+    <ul>
+        <li><strong>Our SMS service</strong> (notify.lk) gets your phone number and the text of each message, to deliver it.</li>
+        <li><strong>Our server</strong> stores the shop's records. A copy of each night's backup is kept, encrypted, in the shop's own Google Drive, so records aren't lost if the server fails. Only the shop can open it.</li>
+        <li>Our staff, to serve you.</li>
+    </ul>
+
+    <h2>How long we keep it</h2>
+    <p>We keep your records for as long as you are our customer and as long as the law needs us to keep accounts. Backups are kept for up to about a year.</p>
+
+    <h2>Your choices</h2>
+    <p>Ask us any time to see what we keep about you, to correct it, or to stop text messages. Talk to us at the counter, call <a href="tel:{{ phone|replace(' ', '')|replace('-', '') }}">{{ phone }}</a> or email <a href="mailto:{{ email }}">{{ email }}</a>.</p>
+
+    <footer class="muted">&copy; {{ now_utc.year }} {{ name }}</footer>
+</main>
+</body>
+</html>

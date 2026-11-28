@@ -350,6 +350,40 @@ Changes only to `docs/` or Markdown files do not deploy.
 
 **Deploy history:** each deploy and rollback adds a line to `/var/lib/harithma-deploy/history.jsonl` (time, result, commits, test counts from GitHub, duration, backup file). The developer page shows it.
 
+### Off-server backups (Google Drive)
+
+Every night after the nightly backup, `harithma-offsite` copies the production backups to the shop's Google Drive (harithmasolutions@gmail.com), **encrypted**: file names and contents in Drive can't be read without the backup password. It also copies the backup taken before each production release.
+
+| In Drive, folder `HarithmaPOS-backups` | Kept |
+|---|---|
+| `nightly/` | every night for 31 days, then the 1st of each month for 400 days |
+| `releases/` | 90 days |
+
+Removed copies go to Drive's bin, which Google empties after 30 days. The developer page shows "Google Drive copy" and warns if it hasn't worked for two days. The log is `/var/log/harithma-backup.log`. To copy now: `sudo harithma-offsite`.
+
+rclone gets **only** "see and change the files it created" access to that Drive; it can't see anything else there. Its settings, with the Drive token and the backup password (scrambled, not encrypted), are in `/root/.config/rclone/rclone.conf` (root only).
+
+**Connecting it (once).** Free. rclone's own shared Google sign-in is being retired in 2026, so the shop uses its own Google "client":
+
+1. Open https://console.cloud.google.com signed in as the shop's Google account (accept the terms the first time). In the project list at the top: **New project**, name `Harithma backups`, **Create**, then select it.
+2. Open https://console.cloud.google.com/apis/library/drive.googleapis.com and click **Enable**.
+3. Open https://console.cloud.google.com/auth/overview → **Get started**. App name `Harithma backups`, support email the shop's address → Audience **External** → contact email the shop's address → agree → **Create**.
+4. Open https://console.cloud.google.com/auth/audience → **Publish app** → **Confirm** (status *In production*). Without this, Google cuts the connection after 7 days. No review by Google is needed for this kind of access.
+5. Open https://console.cloud.google.com/auth/clients → **Create client** → Application type **Desktop app**, name `harithma-server` → **Create**. Keep the window with the **Client ID** and **Client secret** open.
+6. On your own computer, download rclone from https://rclone.org/downloads/ (Windows: *Intel/AMD 64 Bit*) and unzip it. Nothing to install.
+7. On the server, as root: `sudo harithma-offsite-connect`. It asks for the client ID and secret, then shows a command. In PowerShell, in the unzipped rclone folder, run it as `.\rclone.exe authorize "drive" "..."`. A browser opens: sign in as the shop's account. Google warns the app isn't verified; it's your own: **Advanced** → **Go to Harithma backups** → **Continue**. Back in PowerShell, copy the whole line starting `{"access_token"` and paste it into the server.
+8. Choose the **backup password** (12+ characters). **Write it down somewhere safe away from the server.** Without it, the copies in Drive can't be opened.
+9. It uploads a test file, reads it back and deletes it. Then `sudo harithma-offsite` makes the first full copy.
+
+**Restoring from Drive** (server lost, or a bad day):
+
+1. On the new server, install rclone (https://rclone.org/install/) and copy `harithma-offsite-connect` from this repository's `deployment/server/` to `/usr/local/bin/`. Run it with the same client ID and secret (step 5) and the **same backup password**. The sign-in in step 7 is new; that's fine.
+2. List what's there: `sudo rclone lsf gdrive-crypt:nightly` (and `gdrive-crypt:releases`).
+3. Download one: `sudo rclone copy gdrive-crypt:nightly/harithma_pos_YYYYMMDD_HHMMSS.dump /root/restore/`
+4. Load it into an empty `harithma_pos` database: `sudo -u postgres pg_restore -d harithma_pos --no-owner --role=harithma_user /root/restore/harithma_pos_YYYYMMDD_HHMMSS.dump`, then start the app.
+
+The files are ordinary `pg_dump -Fc` backups once rclone has decrypted them.
+
 ### Developer page (monitoring)
 
 *Menu → Developer → Monitor* (`/app/dev`). Only for emails listed in `HARITHMA_DEVELOPER_EMAILS` in `/opt/harithma-pos/.env` (comma-separated); everyone else, owners included, gets "page not found". Restart the service after changing it.

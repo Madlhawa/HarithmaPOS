@@ -10,6 +10,7 @@ Point-of-sale for Harithma Service Center: service jobs on the floor, invoices a
 | Production | `/opt/harithma-pos`, systemd service `harithma-pos` on port 8080, database `harithma_pos` (address in its `.env`) |
 | Dev site | `/opt/harithma-pos-dev`, user `harithmadev`, service `harithma-pos-dev` on port 8081, database `harithma_dev`, `HARITHMA_ENVIRONMENT=dev` |
 | Deploy logs | `/var/lib/harithma-deploy/history.jsonl` (production), `/var/lib/harithma-deploy-dev/history.jsonl` (dev); one JSON line per deploy, `"to":"<sha>"` |
+| Backups | Nightly at 21:00 UTC to `/root/backups/nightly` (14 days), before each deploy to `/root/backups/predeploy` (20). Each night `harithma-offsite` copies them, encrypted, to the shop's Google Drive (folder `HarithmaPOS-backups`; see `docs/DEPLOYMENT.md` "Off-server backups") |
 | Docs | `docs/ROADMAP.md` (shipped and planned work), `docs/USER_GUIDE.md`, `docs/DEPLOYMENT.md` |
 
 ## Workflow for every change
@@ -20,12 +21,15 @@ Point-of-sale for Harithma Service Center: service jobs on the floor, invoices a
 4. Commit and `git push origin dev`. Commit messages end with the co-author line. GitHub Actions runs the tests again and deploys to the dev site. **A hook refuses any push to `main`.**
 5. `/deploy-check dev <sha>` waits for the dev deploy and checks the dev service and its log.
 6. Check the change on https://dev.harithma.lk (Claude in Chrome, or read-only `psql -d harithma_dev`). Test data there is fine, it's a copy. Then ask the owner to try it on the dev site.
-7. **Release, only when the owner says OK:** open a pull request from `dev` to `main` (title = what changed for the shop, body = the list of changes since the last release). The owner merges it on GitHub; that deploys to production with a backup first. Then `/deploy-check <merge sha>` for production. Never create data on production while checking: look only.
+7. **Release, only when the owner says OK:** `gh pr create --base main --head dev` (title = what changed for the shop; body = the changes since the last release in plain words, what was checked, whether there is a migration, ending with the Claude Code line). Wait for its tests with `gh pr checks <n> --watch` (in the background) and tell the owner when it's green with the link. **The owner merges it on GitHub** (a hook blocks `gh pr merge`); that deploys to production with a backup first. Then `/deploy-check <merge sha>` for production (`gh pr view <n> --json mergeCommit`). Never create data on production while checking: look only.
+
+`gh` is signed in with the owner's fine-grained token for this repository only (pull requests and Actions read/write, contents read-only). Use it for pull requests, `gh run list` / `gh run view --log-failed` when CI fails, and the *Roll back* workflow (`gh workflow run rollback.yaml -f site=production|dev`) only when the owner asks. Never print the token (`gh auth token` is blocked).
 8. Update `docs/ROADMAP.md` (move the row to *Shipped* with the date) and `docs/USER_GUIDE.md` when screens change.
 
 ## Never
 
 - Print secrets: no `cat` of `.env`, no bare `printenv`/`env`/`set`. To use `.env` in a script, `set -a; . /opt/harithma-pos/.env; set +a`, then use the variables without echoing them. (A hook blocks the common ways of printing them.)
+- Print or copy rclone's settings (`/root/.config/rclone/rclone.conf`): they hold the Google Drive token and the backup password. `rclone config redacted` is fine. (Blocked by the hook.)
 - Run `flask db` against the production or dev database. Deploys do that.
 - Push to `main`, merge into it, or deploy to production without the owner's OK. Releases go through a pull request.
 - Restart either site or edit files in `/opt/harithma-pos` or `/opt/harithma-pos-dev` by hand. Ship through git.

@@ -36,6 +36,7 @@ REPO = 'Madlhawa/HarithmaPOS'
 DEPLOY_HISTORY = '/var/lib/harithma-deploy/history.jsonl'
 NIGHTLY_DIR = '/root/backups/nightly'
 PREDEPLOY_DIR = '/root/backups/predeploy'
+OFFSITE_STATUS = '/var/lib/harithma-backup/offsite.json'   # written by harithma-offsite
 CERT = '/etc/letsencrypt/live/harithma.lk/cert.pem'
 DB_NAME = 'harithma_pos'
 
@@ -366,6 +367,14 @@ def run(cmd, timeout=20):
         return ''
 
 
+def read_json(path):
+    try:
+        with open(path) as handle:
+            return json.load(handle)
+    except (OSError, ValueError):
+        return None
+
+
 def newest(pattern):
     files = glob.glob(pattern)
     if not files:
@@ -433,6 +442,7 @@ def server():
         'db_size': int(db_size) if db_size.isdigit() else None,
         'nightly_backup': newest(os.path.join(NIGHTLY_DIR, '*.dump')),
         'predeploy_backups': len(glob.glob(os.path.join(PREDEPLOY_DIR, '*.dump'))),
+        'offsite_backup': read_json(OFFSITE_STATUS),
         'updates_pending': pending,
         'security_updates': security,
         'reboot_required': os.path.exists('/var/run/reboot-required'),

@@ -162,3 +162,33 @@ def test_collector_reads_log_lines():
     line = '203.0.113.9 - - [14/Nov/2026:00:13:09 +0000] "GET /SDK/webLanguage HTTP/1.1" 301 178 "-" "Mozilla/5.0"'
     m = _collector().LINE.match(line)
     assert m and m['ip'] == '203.0.113.9' and m['status'] == '301' and m['req'].startswith('GET /SDK')
+
+
+def _offsite_alerts(app, offsite, hours_ago=None):
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    if offsite is not None and hours_ago is not None:
+        offsite['last_success'] = (now - timedelta(hours=hours_ago)).isoformat()
+    snap = {'collected_at': now, 'deploys': [], 'app': {}, 'web': {}, 'github': {},
+            'server': {'nightly_backup': {'name': 'a.dump', 'time': now - timedelta(hours=1)},
+                       'offsite_backup': offsite}}
+    with app.app_context():
+        snap = devtools._times(snap)
+        return ' '.join(t for _, t in devtools.alerts(snap, {'failed_7d': 0}))
+
+
+def test_alerts_for_the_google_drive_copy(app):
+    assert 'connect the Google Drive copy' in _offsite_alerts(app, None)
+    assert 'connect the Google Drive copy' in _offsite_alerts(app, {'result': 'not_connected', 'note': ''})
+    assert 'Google Drive' not in _offsite_alerts(app, {'result': 'ok', 'note': '3 copies'}, hours_ago=20)
+    stale = _offsite_alerts(app, {'result': 'failed', 'note': 'Uploading did not work.'}, hours_ago=60)
+    assert 'has not worked for over two days' in stale and 'Uploading did not work.' in stale
+    assert 'has not worked' in _offsite_alerts(app, {'result': 'failed', 'note': 'x'})   # never worked
+
+
+def test_monitor_shows_the_google_drive_copy(app, snapshot):
+    snapshot['server']['offsite_backup'] = {'result': 'ok', 'note': '15 nightly copies in Google Drive.',
+                                            'last_success': snapshot['server']['nightly_backup']['time']}
+    import pathlib, os
+    pathlib.Path(os.environ['HARITHMA_MONITOR_FILE']).write_text(json.dumps(snapshot))
+    page = sign_in(app, 'owner@example.com').get('/app/dev').get_data(as_text=True)
+    assert 'Google Drive copy' in page and '15 nightly copies in Google Drive.' in page

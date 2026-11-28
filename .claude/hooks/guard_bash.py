@@ -7,8 +7,11 @@
    (.claude/scripts/run-tests.sh records it); changes to *.md files are allowed.
    Pushing to main is refused outright: work goes to the dev branch (the dev site),
    and a release reaches main only through a pull request the owner approves.
-3. Commands that print secrets: `cat`/`less`/... of a .env file, bare `printenv`,
-   `env` or `set`.
+3. Commands that print secrets: `cat`/`less`/... of a .env file or rclone.conf,
+   `rclone config show|dump`, `rclone reveal`, bare `printenv`, `env` or `set`.
+
+4. GitHub: `gh auth token` (prints the token) and merging a pull request
+   (`gh pr merge`, or the merge API). Merging into main is a release: the owner does it.
 
 Exit 2 with a message on stderr blocks the command and tells Claude why.
 Anything unexpected inside the hook lets the command through (exit 0), so a bug
@@ -91,6 +94,19 @@ def check_secrets(command):
         block("Blocked: a bare `printenv`, `env` or `set` prints every environment variable, secrets included. "
               "Print only the variable you need, by name, and never a secret one.")
 
+    if re.search(r'\b(cat|less|more|head|tail|bat|strings|xxd|od|grep|sed|awk|cut)\b[^;&|\n]*rclone\.conf\b', command) \
+            or re.search(SEP + r'rclone\s+(?:--\S+\s+\S+\s+)*(config\s+(show|dump)|reveal)\b', command):
+        block("Blocked: rclone's settings hold the Google Drive token and the backup password. "
+              "Use `rclone config redacted` to see them with the secrets hidden, or `rclone listremotes`.")
+
+
+def check_gh(command):
+    if re.search(SEP + r'gh\s+auth\s+(token|status\s+.*(-t|--show-token))\b', command):
+        block("Blocked: that prints the GitHub token. `gh auth status` (without --show-token) is enough.")
+    if re.search(SEP + r'gh\s+pr\s+merge\b', command) or re.search(r'gh\s+api\b.*pulls/\d+/merge\b', command):
+        block("Blocked: merging a pull request is the owner's decision (it releases to production). "
+              "Give them the pull request link and let them merge it on GitHub.")
+
 
 def main():
     try:
@@ -104,6 +120,7 @@ def main():
     check_flask_db(command)
     check_secrets(command)
     check_git_push(command, repo)
+    check_gh(command)
 
 
 if __name__ == '__main__':
