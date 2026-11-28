@@ -5,6 +5,8 @@
    (on 16 Nov a migration meant for a copy ran on the live database).
 2. `git push` unless the code being pushed passed the whole test suite
    (.claude/scripts/run-tests.sh records it); changes to *.md files are allowed.
+   Pushing to main is refused outright: work goes to the dev branch (the dev site),
+   and a release reaches main only through a pull request the owner approves.
 3. Commands that print secrets: `cat`/`less`/... of a .env file, bare `printenv`,
    `env` or `set`.
 
@@ -50,6 +52,14 @@ def _head_tree(repo):
 def check_git_push(command, repo):
     if not re.search(SEP + r'git\s+(?:-C\s+\S+\s+)?push\b', command):
         return
+    push = command[re.search(SEP + r'git\s+(?:-C\s+\S+\s+)?push\b', command).start():]
+    if re.search(r'(?:^|[\s:+])(?:refs/heads/)?main(?=\s|$|;|&|\|)', push):
+        block("Blocked: don't push to main. Push to the dev branch (it deploys to dev.harithma.lk); "
+              "a release goes to main through a pull request from dev, after the owner says OK.")
+    positional = [w for w in re.split(r'[;&|]', push)[0].split()[2:] if not w.startswith('-')]
+    if len(positional) < 2 and _git(repo, 'rev-parse', '--abbrev-ref', 'HEAD').stdout.strip() == 'main':
+        block("Blocked: you are on main, so this push would go to main. Switch to the dev branch "
+              "(`git switch dev`) and push there.")
     marker = os.path.join(repo, '.claude', 'state', 'tests-passed-tree')
     try:
         with open(marker) as f:

@@ -37,6 +37,11 @@ class Config:
     REMEMBER_COOKIE_SECURE = _env_bool('HARITHMA_COOKIE_SECURE')
 
 
+# "dev" on the dev site (dev.harithma.lk): shows a banner on every page and never
+# texts customers, because its data is a copy. Production leaves it unset.
+ENVIRONMENT = os.environ.get('HARITHMA_ENVIRONMENT', 'production').strip().lower()
+IS_DEV_SITE = ENVIRONMENT == 'dev'
+
 NOTIFYLK_USER_ID = os.environ.get('NOTIFYLK_USER_ID')
 NOTIFYLK_API_KEY = os.environ.get('NOTIFYLK_API_KEY')
 NOTIFYLK_API_URL = "https://app.notify.lk/api/v1/send"

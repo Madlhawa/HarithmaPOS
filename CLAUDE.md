@@ -1,34 +1,36 @@
 # Harithma POS: notes for Claude Code
 
-Point-of-sale for Harithma Service Center: service jobs on the floor, invoices and item sales, stock, payments, staff and payroll. Flask 3, SQLAlchemy 2, Alembic, PostgreSQL 14 in production, htmx pages. Live at https://harithma.lk. The app is still in development, but the live site holds the shop's real data.
+Point-of-sale for Harithma Service Center: service jobs on the floor, invoices and item sales, stock, payments, staff and payroll. Flask 3, SQLAlchemy 2, Alembic, PostgreSQL 14 in production, htmx pages. Two sites on one server: **production** https://harithma.lk (branch `main`, the shop's real data since the fresh start on 28 Nov 2026) and the **dev site** https://dev.harithma.lk (branch `dev`, a test copy behind its own password, never texts customers).
 
 ## Where things are
 
 | | |
 |---|---|
 | Dev repository | `/root/harithma-pos-dev` (this folder) |
-| Production | `/opt/harithma-pos`, systemd service `harithma-pos` (gunicorn behind nginx) |
-| Live database | `harithma_pos` on local PostgreSQL. Its address is in `/opt/harithma-pos/.env` |
-| Deploy log | `/var/lib/harithma-deploy/history.jsonl` (one JSON line per deploy, `"to":"<sha>"`) |
+| Production | `/opt/harithma-pos`, systemd service `harithma-pos` on port 8080, database `harithma_pos` (address in its `.env`) |
+| Dev site | `/opt/harithma-pos-dev`, user `harithmadev`, service `harithma-pos-dev` on port 8081, database `harithma_dev`, `HARITHMA_ENVIRONMENT=dev` |
+| Deploy logs | `/var/lib/harithma-deploy/history.jsonl` (production), `/var/lib/harithma-deploy-dev/history.jsonl` (dev); one JSON line per deploy, `"to":"<sha>"` |
 | Docs | `docs/ROADMAP.md` (shipped and planned work), `docs/USER_GUIDE.md`, `docs/DEPLOYMENT.md` |
 
 ## Workflow for every change
 
-1. Make the change in this repository. Add or update tests in `tests/` (they run on in-memory SQLite).
+1. Work on the `dev` branch (`git switch dev`). Make the change in this repository. Add or update tests in `tests/` (they run on in-memory SQLite).
 2. Run the whole suite with `.claude/scripts/run-tests.sh` (about 4 minutes; run it in the background). It records which code passed; **a hook refuses `git push` unless the code being pushed passed**, apart from changes to `*.md` files.
-3. A change with a migration: test it on a throwaway copy of the live database with `/migtest` (`.claude/scripts/migtest.sh`). **A hook refuses `flask db upgrade/downgrade/stamp` anywhere else.** Give each migration a new revision id; `tests/test_migration_ids.py` fails on a duplicate.
-4. Commit and `git push origin main`. Commit messages end with the co-author line. GitHub Actions runs the tests again, takes a database backup and deploys.
-5. `/deploy-check <sha>` waits for the deploy and checks the service and its log.
-6. Check the change on the live site (Claude in Chrome, or read-only `psql`). If the check creates data, undo it and say so. Don't create data that can't be undone (an invoice number is never deleted, a voided invoice stays forever) without asking.
-7. Update `docs/ROADMAP.md` (move the row to *Shipped* with the date) and `docs/USER_GUIDE.md` when screens change.
+3. A change with a migration: test it on a throwaway copy of the production database with `/migtest` (`.claude/scripts/migtest.sh`). **A hook refuses `flask db upgrade/downgrade/stamp` anywhere else.** Give each migration a new revision id; `tests/test_migration_ids.py` fails on a duplicate.
+4. Commit and `git push origin dev`. Commit messages end with the co-author line. GitHub Actions runs the tests again and deploys to the dev site. **A hook refuses any push to `main`.**
+5. `/deploy-check dev <sha>` waits for the dev deploy and checks the dev service and its log.
+6. Check the change on https://dev.harithma.lk (Claude in Chrome, or read-only `psql -d harithma_dev`). Test data there is fine, it's a copy. Then ask the owner to try it on the dev site.
+7. **Release, only when the owner says OK:** open a pull request from `dev` to `main` (title = what changed for the shop, body = the list of changes since the last release). The owner merges it on GitHub; that deploys to production with a backup first. Then `/deploy-check <merge sha>` for production. Never create data on production while checking: look only.
+8. Update `docs/ROADMAP.md` (move the row to *Shipped* with the date) and `docs/USER_GUIDE.md` when screens change.
 
 ## Never
 
 - Print secrets: no `cat` of `.env`, no bare `printenv`/`env`/`set`. To use `.env` in a script, `set -a; . /opt/harithma-pos/.env; set +a`, then use the variables without echoing them. (A hook blocks the common ways of printing them.)
-- Run `flask db` against the live database. Deploys do that.
-- Restart production or edit files in `/opt/harithma-pos` by hand. Ship through git.
+- Run `flask db` against the production or dev database. Deploys do that.
+- Push to `main`, merge into it, or deploy to production without the owner's OK. Releases go through a pull request.
+- Restart either site or edit files in `/opt/harithma-pos` or `/opt/harithma-pos-dev` by hand. Ship through git.
 - Enter passwords, or sign in as the owner. The owner signs in in Chrome themself.
-- Delete live data. Customers, items and suppliers are archived (`archive.py`); employees are marked as left; documents are voided.
+- Delete production data. Customers, items and suppliers are archived (`archive.py`); employees are marked as left; documents are voided.
 
 ## How the code is organised
 

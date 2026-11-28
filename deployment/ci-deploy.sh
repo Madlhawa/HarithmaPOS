@@ -6,22 +6,45 @@
 # never run a file that user can edit). The GitHub key in /root/.ssh/authorized_keys
 # is locked to this script with command="...", so it can do nothing else:
 #
-#   deploy <commit>      back up the database, check out <commit>, install, migrate,
-#                        restart, health-check; on failure go back to the old commit
-#   rollback [commit]    go back to [commit], or to the commit before the last deploy
+#   deploy <commit>          back up the database, check out <commit>, install, migrate,
+#                            restart, health-check; on failure go back to the old commit
+#   rollback [commit]        go back to [commit], or to the commit before the last deploy
+#   deploy-dev <commit>      the same for the dev site (dev.harithma.lk, branch dev)
+#   rollback-dev [commit]
 #
 # Install or update:  sudo install -o root -g root -m 755 deployment/ci-deploy.sh /usr/local/bin/harithma-ci-deploy
 set -euo pipefail
 
-APP_DIR=/opt/harithma-pos
-APP_USER=harithma
-SERVICE=harithma-pos
-DB_NAME=harithma_pos
-BACKUP_DIR=/root/backups/predeploy
-KEEP_BACKUPS=20
-STATE_DIR=/var/lib/harithma-deploy
-LOG=/var/log/harithma-deploy.log
-HEALTH_URL=http://127.0.0.1:8080/app/login
+# deploy <sha> [passed failed skipped seconds run_id]   (the test figures come from GitHub Actions)
+read -r ACTION TARGET T_PASSED T_FAILED T_SKIPPED T_SECONDS RUN_ID EXTRA <<< "${SSH_ORIGINAL_COMMAND:-${*:-}}" || true
+
+case "${ACTION:-}" in
+*-dev)   # The dev site: its own folder, user, service, database and history.
+    ACTION=${ACTION%-dev}
+    APP_DIR=/opt/harithma-pos-dev
+    APP_USER=harithmadev
+    SERVICE=harithma-pos-dev
+    DB_NAME=harithma_dev
+    BACKUP_DIR=/root/backups/predeploy-dev
+    KEEP_BACKUPS=5
+    STATE_DIR=/var/lib/harithma-deploy-dev
+    LOG=/var/log/harithma-deploy-dev.log
+    HEALTH_URL=http://127.0.0.1:8081/app/login
+    RELEASE_BRANCH=""          # any pushed commit may go to the dev site
+    ;;
+*)
+    APP_DIR=/opt/harithma-pos
+    APP_USER=harithma
+    SERVICE=harithma-pos
+    DB_NAME=harithma_pos
+    BACKUP_DIR=/root/backups/predeploy
+    KEEP_BACKUPS=20
+    STATE_DIR=/var/lib/harithma-deploy
+    LOG=/var/log/harithma-deploy.log
+    HEALTH_URL=http://127.0.0.1:8080/app/login
+    RELEASE_BRANCH=main        # production only runs commits that are on main
+    ;;
+esac
 HISTORY=$STATE_DIR/history.jsonl   # one JSON line per deploy or rollback, read by the developer page
 
 mkdir -p "$STATE_DIR" "$BACKUP_DIR"
@@ -71,8 +94,6 @@ backup() {   # $1 = label
 valid_commit() { [[ "$1" =~ ^[0-9a-f]{7,40}$ ]]; }
 number() { [[ "${1:-}" =~ ^[0-9]{1,12}(\.[0-9]{1,3})?$ ]]; }
 
-# deploy <sha> [passed failed skipped seconds run_id]   (the test figures come from GitHub Actions)
-read -r ACTION TARGET T_PASSED T_FAILED T_SKIPPED T_SECONDS RUN_ID EXTRA <<< "${SSH_ORIGINAL_COMMAND:-${*:-}}" || true
 [[ -z "${EXTRA:-}" ]] || { echo "Too many arguments."; exit 2; }
 for v in T_PASSED T_FAILED T_SKIPPED T_SECONDS RUN_ID; do
     [[ -z "${!v:-}" ]] || number "${!v}" || { echo "Bad value for $v."; exit 2; }
@@ -97,6 +118,11 @@ deploy)
     say "Deploying $TARGET (currently $BEFORE)."
     as_app "git fetch --quiet origin && git cat-file -e '$TARGET^{commit}'" \
         || { say "Commit $TARGET is not on GitHub. Nothing was changed."; record deploy refused "$BEFORE" "$BEFORE" "unknown commit ${TARGET:0:12}"; exit 1; }
+    if [[ -n "$RELEASE_BRANCH" ]] && ! as_app "git merge-base --is-ancestor '$TARGET' origin/$RELEASE_BRANCH"; then
+        say "Commit $TARGET is not on the $RELEASE_BRANCH branch. Nothing was changed."
+        record deploy refused "$BEFORE" "$BEFORE" "not on $RELEASE_BRANCH"
+        exit 1
+    fi
     backup "${TARGET:0:7}"
     if checkout "$TARGET" && migrate && restart_and_check; then
         echo "$BEFORE" > "$STATE_DIR/previous"
@@ -133,7 +159,7 @@ rollback)
     say "Rollback finished. Database migrations are not reversed; run 'flask db downgrade' by hand if a newer one must be undone."
     ;;
 *)
-    echo "Usage: deploy <commit> | rollback [commit]"
+    echo "Usage: deploy <commit> | rollback [commit] | deploy-dev <commit> | rollback-dev [commit]"
     exit 2
     ;;
 esac

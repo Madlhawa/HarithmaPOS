@@ -1,10 +1,15 @@
-# Puts the previous version back on harithma.lk (or a commit you name).
+# Puts the previous version back on harithma.lk or dev.harithma.lk (or a commit you name).
 # Actions → Roll back → Run workflow.
 name: Roll back
 
 on:
   workflow_dispatch:
     inputs:
+      site:
+        description: 'Which site'
+        type: choice
+        options: [production, dev]
+        default: production
       commit:
         description: 'Commit to go back to (leave empty for the version before the last deploy)'
         required: false
@@ -14,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: production
+  group: ${{ inputs.site }}
   cancel-in-progress: false
 
 # The server. To move to a new one, set the repository variables DEPLOY_HOST and
@@ -26,12 +31,15 @@ env:
 
 jobs:
   rollback:
-    name: Roll back harithma.lk
+    name: Roll back ${{ inputs.site == 'dev' && 'dev.harithma.lk' || 'harithma.lk' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
-      name: production
-      url: https://${{ vars.DEPLOY_HOST || 'harithma.lk' }}
+      name: ${{ inputs.site }}
+      url: https://${{ inputs.site == 'dev' && 'dev.harithma.lk' || 'harithma.lk' }}
+    env:
+      ROLLBACK_ACTION: ${{ inputs.site == 'dev' && 'rollback-dev' || 'rollback' }}
+      SITE_HOST: ${{ inputs.site == 'dev' && 'dev.harithma.lk' || 'harithma.lk' }}
     steps:
       - name: Check the commit
         env:
@@ -56,6 +64,9 @@ jobs:
       - name: Roll back
         env:
           COMMIT: ${{ inputs.commit }}
-        run: ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes root@"$DEPLOY_HOST" "rollback $COMMIT"
+        run: ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes root@"$DEPLOY_HOST" "$ROLLBACK_ACTION $COMMIT"
       - name: Check the live site
-        run: curl -fsS -o /dev/null --retry 5 --retry-delay 3 --retry-all-errors "https://$DEPLOY_HOST/app/login"
+        run: |
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --retry 5 --retry-delay 3 --retry-all-errors "https://$SITE_HOST/app/login")
+          echo "https://$SITE_HOST/app/login answered $code"
+          [[ "$code" == 200 || ( "$SITE_HOST" != harithma.lk && "$code" == 401 ) ]]

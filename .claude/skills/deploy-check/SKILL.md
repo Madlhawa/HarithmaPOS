@@ -1,7 +1,7 @@
 ---
 name: deploy-check
-description: After pushing to main, wait for this project's GitHub Actions deploy of a commit to reach harithma.lk, then check the deploy result, the service, the database migration version, the service log and the login page. Use right after every git push.
-argument-hint: "[commit sha, default HEAD]"
+description: After pushing to dev (or after a release is merged to main), wait for this project's GitHub Actions deploy of a commit to reach dev.harithma.lk (argument `dev <sha>`) or harithma.lk (`<sha>`), then check the deploy result, the service, the database migration version, the service log and the login page. Use right after every git push.
+argument-hint: "[dev] [commit sha, default HEAD]"
 ---
 
 # Check a deploy
@@ -21,4 +21,4 @@ It exits 0 only when the deploy succeeded, the login page answers 200 and the se
 
 If no deploy appears after 15 minutes, the CI tests probably failed: say so and ask the user to look at the GitHub Actions run (the `gh` command is not installed here).
 
-Then check the change itself on the live site: Claude in Chrome on https://harithma.lk (the user is signed in there), or read-only `psql`. Undo any test data you create and say what you created and undid. Don't create anything that can't be undone, such as a new invoice number, without asking.
+Then check the change itself. On the dev site (https://dev.harithma.lk, `psql -d harithma_dev`) you may create test data: it is a copy. On production (https://harithma.lk) only look: no new records, it holds the shop's real data.
