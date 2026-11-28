@@ -19,6 +19,6 @@ It exits 0 only when the deploy succeeded, the login page answers 200 and the se
 - the live database's migration version (it should be the newest file in `migrations/versions` when the change had a migration);
 - the count of error lines in the service log since the deploy, with the last ones if any.
 
-If no deploy appears after 15 minutes, the CI tests probably failed: say so and ask the user to look at the GitHub Actions run (the `gh` command is not installed here).
+If no deploy appears after 15 minutes, the CI run probably failed: find it with `gh run list --limit 5` and read the failure with `gh run view <id> --log-failed`, then fix it on `dev`.
 
 Then check the change itself. On the dev site (https://dev.harithma.lk, `psql -d harithma_dev`) you may create test data: it is a copy. On production (https://harithma.lk) only look: no new records, it holds the shop's real data.

@@ -20,7 +20,9 @@ Point-of-sale for Harithma Service Center: service jobs on the floor, invoices a
 4. Commit and `git push origin dev`. Commit messages end with the co-author line. GitHub Actions runs the tests again and deploys to the dev site. **A hook refuses any push to `main`.**
 5. `/deploy-check dev <sha>` waits for the dev deploy and checks the dev service and its log.
 6. Check the change on https://dev.harithma.lk (Claude in Chrome, or read-only `psql -d harithma_dev`). Test data there is fine, it's a copy. Then ask the owner to try it on the dev site.
-7. **Release, only when the owner says OK:** open a pull request from `dev` to `main` (title = what changed for the shop, body = the list of changes since the last release). The owner merges it on GitHub; that deploys to production with a backup first. Then `/deploy-check <merge sha>` for production. Never create data on production while checking: look only.
+7. **Release, only when the owner says OK:** `gh pr create --base main --head dev` (title = what changed for the shop; body = the changes since the last release in plain words, what was checked, whether there is a migration, ending with the Claude Code line). Wait for its tests with `gh pr checks <n> --watch` (in the background) and tell the owner when it's green with the link. **The owner merges it on GitHub** (a hook blocks `gh pr merge`); that deploys to production with a backup first. Then `/deploy-check <merge sha>` for production (`gh pr view <n> --json mergeCommit`). Never create data on production while checking: look only.
+
+`gh` is signed in with the owner's fine-grained token for this repository only (pull requests and Actions read/write, contents read-only). Use it for pull requests, `gh run list` / `gh run view --log-failed` when CI fails, and the *Roll back* workflow (`gh workflow run rollback.yaml -f site=production|dev`) only when the owner asks. Never print the token (`gh auth token` is blocked).
 8. Update `docs/ROADMAP.md` (move the row to *Shipped* with the date) and `docs/USER_GUIDE.md` when screens change.
 
 ## Never

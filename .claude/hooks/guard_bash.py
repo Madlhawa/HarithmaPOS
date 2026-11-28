@@ -10,6 +10,9 @@
 3. Commands that print secrets: `cat`/`less`/... of a .env file, bare `printenv`,
    `env` or `set`.
 
+4. GitHub: `gh auth token` (prints the token) and merging a pull request
+   (`gh pr merge`, or the merge API). Merging into main is a release: the owner does it.
+
 Exit 2 with a message on stderr blocks the command and tells Claude why.
 Anything unexpected inside the hook lets the command through (exit 0), so a bug
 here can't stop all work; the guards are a safety net, not the only check
@@ -92,6 +95,14 @@ def check_secrets(command):
               "Print only the variable you need, by name, and never a secret one.")
 
 
+def check_gh(command):
+    if re.search(SEP + r'gh\s+auth\s+(token|status\s+.*(-t|--show-token))\b', command):
+        block("Blocked: that prints the GitHub token. `gh auth status` (without --show-token) is enough.")
+    if re.search(SEP + r'gh\s+pr\s+merge\b', command) or re.search(r'gh\s+api\b.*pulls/\d+/merge\b', command):
+        block("Blocked: merging a pull request is the owner's decision (it releases to production). "
+              "Give them the pull request link and let them merge it on GitHub.")
+
+
 def main():
     try:
         data = json.load(sys.stdin)
@@ -104,6 +115,7 @@ def main():
     check_flask_db(command)
     check_secrets(command)
     check_git_push(command, repo)
+    check_gh(command)
 
 
 if __name__ == '__main__':
