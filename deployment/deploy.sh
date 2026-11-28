@@ -81,6 +81,10 @@ name_ok "$DOMAIN" || { echo "--domain must be a plain name like harithma.lk"; ex
 name_ok "$DEV_DOMAIN" || { echo "--dev-domain must be a plain name like dev.harithma.lk"; exit 2; }
 [[ -z "$DEV_DOMAIN" || "$DEV_DOMAIN" != "$DOMAIN" ]] || { echo "--dev-domain must differ from --domain"; exit 2; }
 [[ "$DEV_DATA" =~ ^(copy|empty)$ ]] || { echo "--dev-data must be copy or empty"; exit 2; }
+if [[ -n "$EMAIL" && ! "$EMAIL" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[a-z]{2,}$ ]]; then echo "--email must be an email address"; exit 2; fi
+if [[ "$EMAIL" =~ @(example\.(com|org|net)|localhost)$ ]]; then
+    echo "--email $EMAIL: Let's Encrypt refuses example addresses. Give a real one, or leave --email out."; exit 2
+fi
 [[ -z "$RESTORE" || -z "$FROM_DRIVE" ]] || { echo "Use either --restore or --restore-from-drive, not both."; exit 2; }
 [[ -z "$RESTORE" || -r "$RESTORE" ]] || { echo "Cannot read $RESTORE"; exit 2; }
 [[ -z "$FROM_DRIVE" || "$FROM_DRIVE" == latest || "$FROM_DRIVE" =~ ^[A-Za-z0-9_.-]+\.dump$ ]] \
@@ -481,17 +485,25 @@ EOF
     fi
     chown root:www-data "$DEV_HTPASSWD"
     chmod 640 "$DEV_HTPASSWD"
-    if [[ ! -f "/etc/letsencrypt/live/$DEV_DOMAIN/fullchain.pem" ]]; then
-        if reaches_here "$DEV_DOMAIN"; then
-            certificate "$DEV_DOMAIN" || need "certbot could not get a certificate for $DEV_DOMAIN (see its message above). Fix it, then run this script again."
-        else
-            need "DNS: http://$DEV_DOMAIN does not reach this server yet. Add an A record for $DEV_DOMAIN pointing to $SERVER_IP at your DNS provider, wait a few minutes, then run this script again."
-        fi
-    fi
-    if [[ -f "/etc/letsencrypt/live/$DEV_DOMAIN/fullchain.pem" ]]; then
-        sed "s/__DEV_DOMAIN__/$DEV_DOMAIN/g" "$SRC/nginx-dev.conf" > /etc/nginx/sites-available/harithma-pos-dev
+    dev_site() {   # $1 = template. The dev name always goes to the dev site, never production.
+        sed "s/__DEV_DOMAIN__/$DEV_DOMAIN/g" "$SRC/$1" > /etc/nginx/sites-available/harithma-pos-dev
         ln -sf /etc/nginx/sites-available/harithma-pos-dev /etc/nginx/sites-enabled/harithma-pos-dev
         nginx -t -q && { systemctl reload nginx || systemctl restart nginx; }
+    }
+    DEV_HTTPS=no
+    if [[ -f "/etc/letsencrypt/live/$DEV_DOMAIN/fullchain.pem" ]]; then
+        DEV_HTTPS=yes
+    else
+        dev_site nginx-dev-http.conf   # plain HTTP, behind the password, until the certificate exists
+        if reaches_here "$DEV_DOMAIN"; then
+            certificate "$DEV_DOMAIN" && DEV_HTTPS=yes \
+                || need "certbot could not get a certificate for $DEV_DOMAIN (see its message above). Fix it, then run this script again."
+        else
+            need "DNS: http://$DEV_DOMAIN does not reach this server yet. Add an A record for $DEV_DOMAIN pointing to $SERVER_IP at your DNS provider (docs/DEPLOYMENT.md section 2), wait a few minutes, then run this script again. Until then the dev site is plain HTTP."
+        fi
+    fi
+    if [[ $DEV_HTTPS == yes ]]; then
+        dev_site nginx-dev.conf
         if [[ "$(env_get "$DEV_DIR/.env" HARITHMA_COOKIE_SECURE)" != true ]]; then
             env_set "$DEV_DIR/.env" HARITHMA_COOKIE_SECURE true
             systemctl restart "$DEV_SERVICE"
@@ -558,7 +570,7 @@ cat <<EOF
 Done ($SCRIPT_START → $(date -u +%FT%TZ)).
   Production: $URL/app/login
 EOF
-[[ -z "$DEV_DOMAIN" ]] || echo "  Dev site:   https://$DEV_DOMAIN/app/login  (http://127.0.0.1:8081 on the server)"
+[[ -z "$DEV_DOMAIN" ]] || echo "  Dev site:   $([[ ${DEV_HTTPS:-no} == yes ]] && echo https || echo http)://$DEV_DOMAIN/app/login  (asks for the dev password first)"
 TODO+=("Point GitHub's deploys at this server (skip if they already point here): in the repository, Settings → Secrets and variables → Actions → Variables, set DEPLOY_HOST = $DEPLOY_HOST and DEPLOY_HOST_KEY = $HOST_KEY (docs/DEPLOYMENT.md section 5, step 3)")
 echo
 if [[ ${#TODO[@]} -eq 0 ]]; then
