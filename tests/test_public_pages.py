@@ -11,3 +11,11 @@ def test_privacy_page_is_public(app):
 
 def test_home_page_links_to_privacy(app):
     assert 'href="/privacy"' in app.test_client().get("/").get_data(as_text=True)
+
+
+def test_staff_sign_in_is_only_in_the_footer(app):
+    html = app.test_client().get('/').get_data(as_text=True)
+    nav = html[html.index('<nav class="nav"'):html.index('</nav>')]
+    footer = html[html.index('<footer'):html.index('</footer>')]
+    assert '/app/login' not in nav
+    assert 'Staff sign in' in footer
