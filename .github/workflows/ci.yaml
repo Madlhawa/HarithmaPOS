@@ -1,6 +1,11 @@
-# Tests every push and pull request. A green run deploys that exact commit:
+# Tests every push to dev and main. A green run deploys that exact commit:
 # the dev branch to the dev site (dev.harithma.lk), main to production (harithma.lk).
 # A release is a pull request from dev to main; merging it deploys to production.
+#
+# Pull requests are not tested again: a pull request's commit is the dev commit this
+# workflow already tested, and GitHub counts that "Tests" result for the pull request
+# (the ruleset on main requires it). For the same reason every push is tested, docs
+# included: a dev commit without a "Tests" result could not be released.
 #
 # Needs one repository secret: DEPLOY_SSH_KEY (Settings → Secrets and variables → Actions).
 # Its public half is in /root/.ssh/authorized_keys on the server, locked to
@@ -9,9 +14,6 @@ name: Test and deploy
 
 on:
   push:
-    branches: [main, dev]
-    paths-ignore: ['docs/**', '**.md']
-  pull_request:
     branches: [main, dev]
   workflow_dispatch:
 
@@ -70,7 +72,7 @@ jobs:
   deploy:
     name: Deploy to ${{ github.ref == 'refs/heads/main' && 'harithma.lk' || 'dev.harithma.lk' }}
     needs: test
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:

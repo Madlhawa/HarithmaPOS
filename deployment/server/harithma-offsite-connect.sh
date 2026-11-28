@@ -40,11 +40,29 @@ echo
 echo "    rclone authorize \"drive\" \"$BLOB\""
 echo
 echo "  (on Windows: .\\rclone.exe authorize ... in PowerShell)."
-echo "  Sign in as the shop's Google account and allow access. rclone then prints a"
-echo "  line starting with {\"access_token\": ... Copy that whole line."
-read -rsp "  Paste it here (hidden), then press Enter: " TOKEN; echo
-python3 -c 'import json,sys; t=json.loads(sys.argv[1]); assert t.get("refresh_token")' "$TOKEN" 2>/dev/null \
-    || { echo "That isn't the line rclone printed (it should start with {\"access_token\" and contain a refresh_token)."; exit 1; }
+echo "  Sign in as the shop's Google account and allow access. rclone then prints a long"
+echo "  line between \"Paste the following\" and \"<---End paste\" (it starts with eyJ0b2tl;"
+echo "  older rclone versions print {\"access_token\": ... instead). Copy that whole line."
+printf '  Paste it here (hidden), then press Enter twice: '
+PASTED=""
+while IFS= read -rs line; do [[ -z "$line" ]] && break; PASTED+="$line"; done; echo
+# rclone 1.6x+ prints the token wrapped as base64 JSON {"token": "<token json>"};
+# older versions print the token JSON itself. Accept both; keep only the token JSON.
+TOKEN=$(PASTED="$PASTED" python3 - 2>/dev/null <<'PY2'
+import base64, json, os
+text = ''.join(os.environ['PASTED'].split())          # drop spaces / line breaks from copying
+if not text.startswith('{'):
+    text = base64.urlsafe_b64decode(text + '=' * (-len(text) % 4)).decode()
+data = json.loads(text)
+if isinstance(data, dict) and 'token' in data and 'refresh_token' not in data:
+    data = data['token']
+    data = json.loads(data) if isinstance(data, str) else data
+assert isinstance(data, dict) and data.get('refresh_token')
+print(json.dumps(data, separators=(',', ':')))
+PY2
+) || TOKEN=""
+unset PASTED
+[[ -n "$TOKEN" ]] || { echo "That isn't what rclone printed. Copy the whole line between \"Paste the following\" and \"<---End paste\", then run harithma-offsite-connect again."; exit 1; }
 
 echo
 echo "Step 3 of 3: the backup password. It encrypts the files in Drive."
