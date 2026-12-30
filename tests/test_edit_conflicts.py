@@ -102,7 +102,7 @@ def test_a_bill_completed_twice_takes_the_money_once(app, owner, staff, job):
     _send(staff, job, theirs, **pay)
     assert 'is completed, so its items' in _send(owner, job, mine, **pay)
     with app.app_context():
-        assert Payment.query.count() == 1 and _job(app).number == 'INV-00001'
+        assert Payment.query.count() == 1 and _job(app).number.endswith('-00001')
 
 
 def test_item_sales_and_purchase_orders_too(app, owner):

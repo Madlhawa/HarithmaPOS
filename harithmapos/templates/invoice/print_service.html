@@ -43,7 +43,7 @@
         </div>
         <div class="doc">
             <h2>INVOICE</h2>
-            <div>{% if head.invoice_no %}No. <b>{{ head.number }}</b>{% else %}Draft <b>{{ head.number }}</b>{% endif %}</div>
+            <div>{% if head.bill_number %}No. <b>{{ head.number }}</b>{% else %}Draft <b>{{ head.number }}</b>{% endif %}</div>
             <div>{{ head.created_dttm|local_dt('%d %b %Y %I:%M %p') }}</div>
         </div>
     </div>

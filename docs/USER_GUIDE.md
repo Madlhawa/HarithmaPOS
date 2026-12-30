@@ -218,7 +218,7 @@ Rules the board keeps:
 
 Opened from a plate, **Open**, **Bill and finish**, or the [Service invoices list](#5-service-invoices-list). Everything about one visit is here.
 
-**Header:** the number plate, customer and phone, invoice number (`INV-00012` once completed; a draft shows `#` and a temporary number), when it was opened and how long ago, and the current stage. **Print** opens the print window for the invoice (LQ-350 layout) without leaving the page.
+**Header:** the number plate, customer and phone, invoice number (such as `INV-HW1-2701-00012` once completed; a draft shows `#` and a temporary number), when it was opened and how long ago, and the current stage. **Print** opens the print window for the invoice (LQ-350 layout) without leaving the page.
 
 Adding, removing or changing the quantity of a line, and ticking customer requests, update that part of the page in place: the page doesn't reload or jump back to the top, and the bill totals on the right follow. The same goes for purchase order lines, the dashboard's stage buttons and the floor board.
 
@@ -307,7 +307,13 @@ Nothing is ever deleted: drafts that are not needed are voided too ("customer le
 
 ### Bill numbers
 
-A bill gets its number when it is **completed**: `INV-00001`, `INV-00002` … for service invoices and `SALE-00001` … for item sales, with no gaps. Until then it is a draft with a temporary number such as `#57`. A voided bill keeps its number. In the search boxes, `INV-00012`, `inv 12` and `12` all find it.
+A bill gets its number when it is **completed**, for example `INV-HW1-2701-00012`:
+
+- `HW1` is the **branch code** (Settings → Business details, owners). Changing it affects new bills only.
+- `2701` is the year and month it was completed: January 2027.
+- `00012` is the running number. It starts at 1 each month and has no gaps. Service invoices and item sales share it.
+
+Until then a bill is a draft with a temporary number such as `#57`. A voided bill keeps its number. In the search boxes, type the whole number, `2701-12`, or just `12` (number 12 of any month).
 
 ### Two people on the same bill
 

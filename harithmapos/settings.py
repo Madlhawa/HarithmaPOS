@@ -24,6 +24,7 @@ from harithmapos import db, config
 logger = logging.getLogger(__name__)
 
 TEXT, INT, BOOL, SECRET, CHOICE, LONGTEXT = 'text', 'int', 'bool', 'secret', 'choice', 'longtext'
+CODE = 'code'  # 2 to max_length capital letters or digits
 TIME = 'time'  # a time of day, stored as HH:MM
 
 # Words that can be used in the SMS texts, with an example for the preview.
@@ -64,6 +65,10 @@ DEFINITIONS = [
     Definition('business_name', 'Business name', 'business', default=config.BUSINESS_NAME, max_length=100),
     Definition('business_address', 'Address', 'business', default=config.BUSINESS_ADDRESS),
     Definition('business_phone', 'Phone', 'business', default=config.BUSINESS_PHONE, max_length=30),
+
+    Definition('branch_code', 'Branch code', 'business', CODE, default='HW1', max_length=4,
+               hint='2 to 4 letters or digits, used in bill numbers: INV-HW1-2701-00001 (2701 is January 2027). '
+                    'Changing it affects new bills only, and the count carries on.'),
 
     # Email
     Definition('mail_server', 'SMTP server', 'email', default=config.Config.MAIL_SERVER,

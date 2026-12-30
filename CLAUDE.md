@@ -41,7 +41,7 @@ Point-of-sale for Harithma Service Center: service jobs on the floor, invoices a
 - `harithmapos/lines.py`: the only code that adds, removes or changes invoice, sale and purchase order lines. It does the matching stock movement and works out the totals again. Lines keep the item's name and prices as sold (`models.SoldAs`).
 - `harithmapos/stock.py`: the only code that changes `Item.quantity`. Every change locks the item's row and writes a `StockMovement` in the same transaction.
 - `harithmapos/documents.py`: draft → completed → void for invoices, item sales and purchase orders. `ledger.py`: payments, append-only (mistakes are reversed, never edited).
-- `harithmapos/numbering.py`: bill numbers (INV-, SALE-), given only in `documents.complete`. Show a bill with `document.number`, never its id. `pricing.py`: prices by vehicle type. `edits.py`: two people saving the same bill. `importer.py`: spreadsheets, all or nothing.
+- `harithmapos/numbering.py`: bill numbers (INV-HW1-2701-00001: branch code, month, running number), given only in `documents.complete`. Show a bill with `document.number`, never its id. `pricing.py`: prices by vehicle type. `edits.py`: two people saving the same bill. `importer.py`: spreadsheets, all or nothing.
 - `harithmapos/job_status.py`: a service job's floor stage. Vacuuming and washing need a bay and an employee, polishing an employee; the queue needs neither.
 - `harithmapos/archive.py`: archive and restore. A new invoice, sale, vehicle or order for an archived customer or supplier restores them.
 - Routes (`harithmapos/views/*/routes.py`) only read the form, call one of the modules above, commit and show the result. No route sets `.quantity` itself (a test checks this).

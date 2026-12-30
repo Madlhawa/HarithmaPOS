@@ -1,4 +1,6 @@
 """Receipts are printed from the browser: item sales on the 80 mm printer, service invoices on the LQ-350."""
+import re
+
 import pytest
 
 from harithmapos import config, db, settings as app_settings
@@ -63,7 +65,7 @@ def test_next_service_mileage_on_the_invoice(app, staff, ids):
 def test_item_sale_prints_on_the_80mm_layout(staff, ids):
     _complete_sale(staff, ids)
     html = staff.get(f"/app/item_invoice/head/{ids['sale']}/print").get_data(as_text=True)
-    assert '80 mm' in html and f"Sale SALE-00001" in html
+    assert '80 mm' in html and re.search(r'Sale INV-HW1-\d{4}-00001', html)
     assert 'LQ-350' not in html
 
 

@@ -94,7 +94,7 @@ class DocumentState:
 
 
 class DocumentCounter(db.Model):
-    """The last bill number used in each series. Only numbering.py touches it."""
+    """The last bill number used in each branch and month ('1:2701'). Only numbering.py touches it."""
     __tablename__ = 'document_counter'
     series = db.Column(db.String(20), primary_key=True)
     last_number = db.Column(db.Integer, nullable=False, default=0)
@@ -102,21 +102,19 @@ class DocumentCounter(db.Model):
 
 class Numbered:
     """A bill with a running number, given when it is completed (see numbering.py)."""
-    NUMBER_PREFIX = 'INV'
-
     @declared_attr
-    def invoice_no(cls):
-        return db.Column(db.Integer)
+    def bill_number(cls):
+        return db.Column(db.String(30))
 
     @declared_attr
     def __table_args__(cls):
         table = 'invoice_head' if cls.__name__ == 'InvoiceHead' else 'item_invoice_head'
-        return (*DocumentState.checks(cls), db.UniqueConstraint('invoice_no', name=f'uq_{table}_invoice_no'))
+        return (*DocumentState.checks(cls), db.UniqueConstraint('bill_number', name=f'uq_{table}_bill_number'))
 
     @property
     def number(self):
-        """INV-00012 once completed; #345 (the record's id) while it is a draft."""
-        return f"{self.NUMBER_PREFIX}-{self.invoice_no:05d}" if self.invoice_no else f"#{self.id}"
+        """INV-HW1-2701-00012 once completed; #345 (the record's id) while it is a draft."""
+        return self.bill_number or f"#{self.id}"
 
 
 class InvoiceRequest(db.Model):
@@ -258,7 +256,6 @@ class WashBay(db.Model):
         return active_invoice_head
 
 class ItemInvoiceHead(Numbered, DocumentState, db.Model):
-    NUMBER_PREFIX = 'SALE'
     id =  db.Column(db.Integer, primary_key=True)
     customer_id = db.Column(db.Integer, db.ForeignKey('customer.id'), index=True)
     discount_amount = db.Column(db.Numeric(10,2), default=0)

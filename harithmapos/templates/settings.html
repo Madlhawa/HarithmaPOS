@@ -39,7 +39,7 @@
                     <div class="form-hint">You can use {% for p in d.placeholders %}<code>{{ '{' ~ p ~ '}' }}</code>{{ ', ' if not loop.last }}{% endfor %}.</div>
                 </div>
                 {% else %}
-                <div class="{{ 'col-sm-4' if d.kind in ('int', 'time') else 'col-sm-6' if d.kind in ('choice', 'secret') or d.group in ('email', 'sms') else 'col-12' }}">
+                <div class="{{ 'col-sm-4' if d.kind in ('int', 'time', 'code') else 'col-sm-6' if d.kind in ('choice', 'secret') or d.group in ('email', 'sms') else 'col-12' }}">
                     <label class="form-label" for="{{ fid }}">{{ d.label }}</label>
                     {% if d.kind == 'choice' %}
                     <select class="form-select {{ 'is-invalid' if err }}" id="{{ fid }}" name="{{ d.key }}">

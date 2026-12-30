@@ -1,5 +1,6 @@
 """The Settings page: business details, email, SMS, receipt printing and general values. Owners only."""
 import logging
+import re
 
 from flask import Blueprint, render_template, request, redirect, url_for, flash, abort
 from flask_login import current_user
@@ -86,6 +87,14 @@ def _read_form(group):
                 errors[d.key] = 'Enter a time such as 07:30.'
                 continue
             values[d.key] = f'{hours:02d}:{minutes:02d}'
+        elif d.kind == app_settings.CODE:
+            if d.key not in request.form:
+                continue                        # a page opened before this box existed: keep the code
+            code = raw.strip().upper()
+            if not re.fullmatch(rf'[A-Z0-9]{{2,{d.max_length}}}', code):
+                errors[d.key] = f'Enter 2 to {d.max_length} letters or digits, without spaces.'
+                continue
+            values[d.key] = code
         elif d.kind == app_settings.CHOICE:
             if raw not in dict(d.choices):
                 errors[d.key] = 'Choose one of the options.'
