@@ -8,7 +8,7 @@
         <div class="job-id-text">
             <div class="job-id-name">{{ inv.customer.name }}{% if inv.customer.contact %} <span class="text-muted fw-normal">{{ inv.customer.contact|phone }}</span>{% endif %}</div>
             <div class="job-id-sub">
-                Invoice #{{ inv.id }}, opened {{ inv.created_dttm|local_dt }}
+                Invoice {{ inv.number }}, opened {{ inv.created_dttm|local_dt }}
                 {% if not inv.is_done %}(<time data-since="{{ inv.created_dttm|iso_utc }}">{{ inv.created_dttm|elapsed }}</time> ago){% endif %}
             </div>
         </div>
@@ -63,7 +63,7 @@
                 <ul class="history">
                     {% for visit in previous_visits %}
                     <li>
-                        <a href="{{ url_for('invoice_blueprint.invoice_head_detail', invoice_head_id=visit.id) }}">#{{ visit.id }}</a>
+                        <a href="{{ url_for('invoice_blueprint.invoice_head_detail', invoice_head_id=visit.id) }}">{{ visit.number }}</a>
                         <span>{{ visit.created_dttm|local_date }}{% if visit.current_milage %}, {{ visit.current_milage|km }} km{% endif %}</span>
                         <span class="num">{{ rs(visit.gross_price) }}</span>
                     </li>
@@ -146,6 +146,6 @@
     {{ void_button(inv, 'invoice') }}
     </div>
 </div>
-{{ pay_modal(inv, 'payInvoice', url_for('payment_blueprint.pay_invoice', invoice_head_id=inv.id), title='Payment for invoice #' ~ inv.id, refund_action=url_for('payment_blueprint.refund_invoice', invoice_head_id=inv.id)) }}
+{{ pay_modal(inv, 'payInvoice', url_for('payment_blueprint.pay_invoice', invoice_head_id=inv.id), title='Payment for invoice ' ~ inv.number, refund_action=url_for('payment_blueprint.refund_invoice', invoice_head_id=inv.id)) }}
 {{ void_modal(inv, url_for('invoice_blueprint.void_invoice_head', invoice_head_id=inv.id), 'invoice') }}
 {% endblock %}

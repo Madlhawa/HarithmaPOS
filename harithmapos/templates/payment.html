@@ -34,8 +34,8 @@
             <td class="nowrap">{{ p.created_dttm|local_dt('%d %b, %I:%M %p') }}<div class="cell-sub">#{{ p.id }}{% if p.created_by %} · {{ p.created_by.name }}{% endif %}</div></td>
             <td>
                 <div class="cell-main">
-                    {% if p.invoice_id %}<a href="{{ url_for('invoice_blueprint.invoice_head_detail', invoice_head_id=p.invoice_id) }}">Service invoice #{{ p.invoice_id }}</a>{% if p.invoice %} <span class="plate plate-sm">{{ p.invoice.vehicle.number }}</span>{% endif %}
-                    {% elif p.item_invoice_id %}<a href="{{ url_for('invoice_blueprint.item_invoice_head_detail', item_invoice_head_id=p.item_invoice_id) }}">Item sale #{{ p.item_invoice_id }}</a>
+                    {% if p.invoice_id %}<a href="{{ url_for('invoice_blueprint.invoice_head_detail', invoice_head_id=p.invoice_id) }}">Service invoice {{ p.invoice.number }}</a>{% if p.invoice %} <span class="plate plate-sm">{{ p.invoice.vehicle.number }}</span>{% endif %}
+                    {% elif p.item_invoice_id %}<a href="{{ url_for('invoice_blueprint.item_invoice_head_detail', item_invoice_head_id=p.item_invoice_id) }}">Item sale {{ p.item_invoice.number }}</a>
                     {% elif p.purchase_order_id %}<a href="{{ url_for('purchase_order_blueprint.purchase_order_head_detail', purchase_order_head_id=p.purchase_order_id) }}">Purchase order #{{ p.purchase_order_id }}</a>
                     {% elif p.employee %}{{ p.employee.name }}
                     {% elif p.customer %}{{ p.customer.name }}

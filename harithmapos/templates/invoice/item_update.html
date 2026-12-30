@@ -4,7 +4,7 @@
 {% set inv = item_invoice_head %}
 <div class="page-head">
     <div>
-        <h1>Item sale #{{ inv.id }} {{ doc_badge(inv) }}</h1>
+        <h1>Item sale {{ inv.number }} {{ doc_badge(inv) }}</h1>
         <p>{{ inv.customer.name if inv.customer else 'Walk-in' }}, started {{ inv.created_dttm|local_dt }}</p>
     </div>
     <div class="page-actions">
@@ -61,6 +61,6 @@
         {{ void_button(inv, 'sale') }}
     </div>
 </div>
-{{ pay_modal(inv, 'paySale', url_for('payment_blueprint.pay_item_invoice', item_invoice_head_id=inv.id), title='Payment for item sale #' ~ inv.id, refund_action=url_for('payment_blueprint.refund_item_invoice', item_invoice_head_id=inv.id)) }}
+{{ pay_modal(inv, 'paySale', url_for('payment_blueprint.pay_item_invoice', item_invoice_head_id=inv.id), title='Payment for item sale ' ~ inv.number, refund_action=url_for('payment_blueprint.refund_item_invoice', item_invoice_head_id=inv.id)) }}
 {{ void_modal(inv, url_for('invoice_blueprint.void_item_invoice_head', item_invoice_head_id=inv.id), 'sale') }}
 {% endblock %}

@@ -64,6 +64,10 @@ class DocumentState:
 
     @declared_attr
     def __table_args__(cls):
+        return DocumentState.checks(cls)
+
+    @staticmethod
+    def checks(cls):
         return (CheckConstraint("doc_status IN ('draft', 'completed', 'void')",
                                 name=f'ck_{cls.__name__.lower()}_doc_status'),)
 
@@ -87,6 +91,32 @@ class DocumentState:
     @property
     def status_label(self):
         return {DOC_DRAFT: 'Draft', DOC_COMPLETED: 'Completed', DOC_VOID: 'Void'}.get(self.doc_status, self.doc_status)
+
+
+class DocumentCounter(db.Model):
+    """The last bill number used in each series. Only numbering.py touches it."""
+    __tablename__ = 'document_counter'
+    series = db.Column(db.String(20), primary_key=True)
+    last_number = db.Column(db.Integer, nullable=False, default=0)
+
+
+class Numbered:
+    """A bill with a running number, given when it is completed (see numbering.py)."""
+    NUMBER_PREFIX = 'INV'
+
+    @declared_attr
+    def invoice_no(cls):
+        return db.Column(db.Integer)
+
+    @declared_attr
+    def __table_args__(cls):
+        table = 'invoice_head' if cls.__name__ == 'InvoiceHead' else 'item_invoice_head'
+        return (*DocumentState.checks(cls), db.UniqueConstraint('invoice_no', name=f'uq_{table}_invoice_no'))
+
+    @property
+    def number(self):
+        """INV-00012 once completed; #345 (the record's id) while it is a draft."""
+        return f"{self.NUMBER_PREFIX}-{self.invoice_no:05d}" if self.invoice_no else f"#{self.id}"
 
 
 class InvoiceRequest(db.Model):
@@ -227,7 +257,8 @@ class WashBay(db.Model):
         active_invoice_head = InvoiceHead.query.filter(InvoiceHead.is_in_bay, InvoiceHead.is_live).filter(InvoiceHead.washbay_id==self.id).first()
         return active_invoice_head
 
-class ItemInvoiceHead(DocumentState, db.Model):
+class ItemInvoiceHead(Numbered, DocumentState, db.Model):
+    NUMBER_PREFIX = 'SALE'
     id =  db.Column(db.Integer, primary_key=True)
     customer_id = db.Column(db.Integer, db.ForeignKey('customer.id'), index=True)
     discount_amount = db.Column(db.Numeric(10,2), default=0)
@@ -264,7 +295,7 @@ class ItemInvoiceDetail(SoldAs, db.Model):
     created_dttm = db.Column(UTCDateTime(), nullable=False, default=utcnow)
     update_dttm = db.Column(UTCDateTime(), nullable=False, default=utcnow)
 
-class InvoiceHead(DocumentState, db.Model):
+class InvoiceHead(Numbered, DocumentState, db.Model):
     id =  db.Column(db.Integer, primary_key=True)
     customer_id = db.Column(db.Integer, db.ForeignKey('customer.id'), nullable=False, index=True)
     vehicle_id = db.Column(db.Integer, db.ForeignKey('vehicle.id'), nullable=False, index=True)

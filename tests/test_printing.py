@@ -63,7 +63,7 @@ def test_next_service_mileage_on_the_invoice(app, staff, ids):
 def test_item_sale_prints_on_the_80mm_layout(staff, ids):
     _complete_sale(staff, ids)
     html = staff.get(f"/app/item_invoice/head/{ids['sale']}/print").get_data(as_text=True)
-    assert '80 mm' in html and f"Sale #{ids['sale']}" in html
+    assert '80 mm' in html and f"Sale SALE-00001" in html
     assert 'LQ-350' not in html
 
 

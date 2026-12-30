@@ -21,8 +21,8 @@
             <td>{{ m.created_dttm|local_dt }}</td>
             <td>
                 <div class="cell-main">{{ kinds.get(m.kind, m.kind) }}
-                {% if m.doc_type == 'invoice' %}<a href="{{ url_for('invoice_blueprint.invoice_head_detail', invoice_head_id=m.doc_id) }}">invoice #{{ m.doc_id }}</a>
-                {% elif m.doc_type == 'item_sale' %}<a href="{{ url_for('invoice_blueprint.item_invoice_head_detail', item_invoice_head_id=m.doc_id) }}">item sale #{{ m.doc_id }}</a>
+                {% if m.doc_type == 'invoice' %}<a href="{{ url_for('invoice_blueprint.invoice_head_detail', invoice_head_id=m.doc_id) }}">invoice {{ numbers.get((m.doc_type, m.doc_id), '#' ~ m.doc_id) }}</a>
+                {% elif m.doc_type == 'item_sale' %}<a href="{{ url_for('invoice_blueprint.item_invoice_head_detail', item_invoice_head_id=m.doc_id) }}">item sale {{ numbers.get((m.doc_type, m.doc_id), '#' ~ m.doc_id) }}</a>
                 {% elif m.doc_type == 'purchase_order' %}{% if is_owner() %}<a href="{{ url_for('purchase_order_blueprint.purchase_order_head_detail', purchase_order_head_id=m.doc_id) }}">purchase order #{{ m.doc_id }}</a>{% else %}purchase order #{{ m.doc_id }}{% endif %}
                 {% endif %}</div>
                 {% if m.note %}<div class="cell-sub">{{ m.note }}</div>{% endif %}

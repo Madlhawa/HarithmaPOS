@@ -392,13 +392,13 @@ def _unpaid(services, sales, today, limit=10):
     for s in services:
         owed = _d(s.gross_price) - _d(s.paid_amount)
         if owed > 0:
-            rows.append({'kind': 'service', 'id': s.id, 'customer': s.customer.name if s.customer else '',
+            rows.append({'kind': 'service', 'id': s.id, 'number': s.number, 'customer': s.customer.name if s.customer else '',
                          'plate': s.vehicle.number if s.vehicle else '', 'owed': owed,
                          'date': to_local(s.created_dttm).date()})
     for s in sales:
         owed = _d(s.gross_price) - _d(s.paid_amount)
         if owed > 0:
-            rows.append({'kind': 'sale', 'id': s.id, 'customer': s.customer.name if s.customer else 'Walk-in',
+            rows.append({'kind': 'sale', 'id': s.id, 'number': s.number, 'customer': s.customer.name if s.customer else 'Walk-in',
                          'plate': '', 'owed': owed, 'date': to_local(s.created_dttm).date()})
     for r in rows:
         r['age_days'] = (today - r['date']).days

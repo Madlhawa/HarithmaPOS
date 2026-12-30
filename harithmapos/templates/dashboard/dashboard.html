@@ -91,7 +91,7 @@
                 <div class="ticket-top">
                     {{ plate(invoice.vehicle.number, href=invoice_url) }}
                     {% if is_done_lane %}
-                    <span class="ticket-age">#{{ invoice.id }}</span>
+                    <span class="ticket-age">{{ invoice.number }}</span>
                     {% else %}
                     <time class="ticket-age" data-since="{{ invoice.created_dttm|iso_utc }}" data-long-after="120" title="Time since it arrived">{{ invoice.created_dttm|elapsed }}</time>
                     {% endif %}

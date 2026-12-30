@@ -3,8 +3,8 @@
 All state changes go through here, so the rules are in one place:
 
   * Only a draft can change its lines, discounts, or customer/supplier.
-  * Completing needs at least one line. It stamps who and when; a service
-    invoice's job is marked Done too if it is not already.
+  * Completing needs at least one line. It stamps who and when, and gives a
+    bill its number (numbering.py); a service invoice's job is marked Done too if it is not already.
   * Nothing goes back from completed to draft. A wrong bill is voided and a
     new one made. Voiding needs a reason and an owner, and the document must
     hold no money: refund or reverse its payments first, so the ledger
@@ -18,7 +18,7 @@ from decimal import Decimal
 
 from sqlalchemy.exc import InvalidRequestError
 
-from harithmapos import config, db, stock
+from harithmapos import config, db, numbering, stock
 from harithmapos.models import (
     DOC_COMPLETED, DOC_VOID, InvoiceDetail, InvoiceHead, ItemInvoiceDetail, ItemInvoiceHead,
     PurchaseOrderDetail, PurchaseOrderHead,
@@ -39,9 +39,9 @@ class DocumentError(Exception):
 
 def label(document):
     if isinstance(document, InvoiceHead):
-        return f"Invoice #{document.id}"
+        return f"Invoice {document.number}"
     if isinstance(document, ItemInvoiceHead):
-        return f"Item sale #{document.id}"
+        return f"Item sale {document.number}"
     return f"Purchase order #{document.id}"
 
 
@@ -87,6 +87,7 @@ def complete(document, user=None):
     document.doc_status = DOC_COMPLETED
     document.completed_dttm = document.update_dttm = utcnow()
     document.completed_by_id = getattr(user, 'id', None)
+    numbering.assign(document)
     if isinstance(document, InvoiceHead) and document.service_status != config.SERVICE_STATUS_DONE:
         document.service_status = config.SERVICE_STATUS_DONE
         return True

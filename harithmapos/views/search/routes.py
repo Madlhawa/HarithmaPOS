@@ -8,7 +8,7 @@ from sqlalchemy import false, or_
 from flask_login import login_required
 from flask import Blueprint, request, jsonify
 
-from harithmapos import archive
+from harithmapos import archive, numbering
 from harithmapos.models import InvoiceHead, Customer, Employee, Vehicle, WashBay, Item, Supplier
 from harithmapos.template_helpers import money_filter, quantity_filter
 from harithmapos.textutils import format_phone, normalize_phone, plate_key
@@ -117,14 +117,15 @@ def search_invoices():
     if query:
         pattern = f"%{query}%"
         conditions = [Customer.name.ilike(pattern), Vehicle.number.ilike(pattern)]
-        if query.isdigit():
-            conditions.append(InvoiceHead.id == int(query))
+        by_number = numbering.matches(InvoiceHead, query)
+        if by_number is not None:
+            conditions.append(by_number)
         invoices = invoices.filter(or_(*conditions))
     invoices = invoices.order_by(InvoiceHead.id.desc()).limit(MAX_RESULTS).all()
     return jsonify([{
         "id": invoice.id,
-        "name": f"Invoice #{invoice.id} - {invoice.customer.name} ({invoice.vehicle.number})",
-        "label": f"#{invoice.id} {invoice.vehicle.number}",
+        "name": f"Invoice {invoice.number} - {invoice.customer.name} ({invoice.vehicle.number})",
+        "label": f"{invoice.number} {invoice.vehicle.number}",
         "sub": invoice.customer.name,
         "meta": f"Balance {money_filter(invoice.balance)}",
     } for invoice in invoices])

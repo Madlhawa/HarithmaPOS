@@ -17,7 +17,7 @@
         <tbody>
         {% for inv in item_invoice_heads.items %}
         <tr>
-            <td class="cell-id"><a class="row-link" href="{{ url_for('invoice_blueprint.item_invoice_head_detail', item_invoice_head_id=inv.id) }}">#{{ inv.id }}</a></td>
+            <td class="cell-id"><a class="row-link" href="{{ url_for('invoice_blueprint.item_invoice_head_detail', item_invoice_head_id=inv.id) }}">{{ inv.number }}</a></td>
             <td class="cell-main">{{ inv.customer.name if inv.customer else 'Walk-in' }}</td>
             <td class="nowrap">{{ inv.created_dttm|local_dt('%d %b %Y, %I:%M %p') }}</td>
             <td>{{ doc_badge(inv) }}</td>

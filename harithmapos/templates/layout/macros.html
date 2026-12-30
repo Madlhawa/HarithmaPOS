@@ -340,7 +340,7 @@
 
 {% macro void_modal(head, action, noun) -%}
 {% if is_owner() and not head.is_void %}
-{% call modal('voidModal', 'Void ' ~ noun ~ ' #' ~ head.id) %}
+{% call modal('voidModal', 'Void ' ~ noun ~ ' ' ~ (head.number or '#' ~ head.id)) %}
 <form method="post" action="{{ action }}">
     {{ csrf() }}
     <div class="modal-body">

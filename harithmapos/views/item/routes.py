@@ -6,7 +6,7 @@ from flask import Blueprint, render_template, request, flash
 
 from harithmapos import db, stock
 from harithmapos import settings as app_settings
-from harithmapos.models import Item, StockMovement
+from harithmapos.models import InvoiceHead, Item, ItemInvoiceHead, StockMovement
 from harithmapos.timeutils import utcnow
 from harithmapos.views.item.forms import ItemCreateForm, ItemUpdateForm
 from harithmapos.permissions import owner_required
@@ -125,5 +125,10 @@ def item_stock(item_id):
     movements = (StockMovement.query.filter_by(item_id=item.id)
                  .order_by(StockMovement.id.desc())
                  .paginate(page=page, per_page=50))
-    return render_template('item_stock.html', title=f"Stock of {item.name}", item=item,
+    numbers = {}
+    for kind, model in (('invoice', InvoiceHead), ('item_sale', ItemInvoiceHead)):
+        ids = {m.doc_id for m in movements.items if m.doc_type == kind}
+        for document in model.query.filter(model.id.in_(ids)) if ids else ():
+            numbers[(kind, document.id)] = document.number
+    return render_template('item_stock.html', numbers=numbers, title=f"Stock of {item.name}", item=item,
                            movements=movements, kinds=stock.KINDS)

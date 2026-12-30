@@ -301,9 +301,9 @@
             <tr>
                 <td>
                     {% if row.kind == 'service' %}
-                    <a href="{{ url_for('invoice_blueprint.invoice_head_detail', invoice_head_id=row.id) }}">#{{ row.id }}</a> {{ plate(row.plate) }}
+                    <a href="{{ url_for('invoice_blueprint.invoice_head_detail', invoice_head_id=row.id) }}">{{ row.number }}</a> {{ plate(row.plate) }}
                     {% else %}
-                    <a href="{{ url_for('invoice_blueprint.item_invoice_head_detail', item_invoice_head_id=row.id) }}">Item sale #{{ row.id }}</a>
+                    <a href="{{ url_for('invoice_blueprint.item_invoice_head_detail', item_invoice_head_id=row.id) }}">Item sale {{ row.number }}</a>
                     {% endif %}
                 </td>
                 <td>{{ row.customer }}</td>

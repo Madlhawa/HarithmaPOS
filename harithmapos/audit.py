@@ -65,11 +65,19 @@ def _item_name(line):
     return item.name if item is not None else ''
 
 
+def _number(obj, model, document_id):
+    """The bill's number as people know it (INV-00012), from the record or a line or payment on it."""
+    from sqlalchemy.orm import object_session
+    session = object_session(obj)
+    document = session.get(model, document_id) if session is not None and document_id else None
+    return document.number if document is not None else f"#{document_id}"
+
+
 def _payment_for(p):
     if p.invoice_id:
-        return f"service invoice #{p.invoice_id}", 'invoice', p.invoice_id
+        return f"service invoice {_number(p, models.InvoiceHead, p.invoice_id)}", 'invoice', p.invoice_id
     if p.item_invoice_id:
-        return f"item sale #{p.item_invoice_id}", 'item_sale', p.item_invoice_id
+        return f"item sale {_number(p, models.ItemInvoiceHead, p.item_invoice_id)}", 'item_sale', p.item_invoice_id
     if p.purchase_order_id:
         return f"purchase order #{p.purchase_order_id}", 'purchase_order', p.purchase_order_id
     return '', 'payment', None
@@ -137,22 +145,22 @@ WATCHES = {
     models.InvoiceHead: Watch(
         'invoice', 'discounts', {'discount_amount': ('Bill discount', MONEY)},
         on_delete=True, status=True,
-        describe=lambda o: (f"Service invoice #{o.id} ({_name(o, 'vehicle', 'number')})", 'invoice', o.id),
+        describe=lambda o: (f"Service invoice {o.number} ({_name(o, 'vehicle', 'number')})", 'invoice', o.id),
         summary=_head_summary),
     models.InvoiceDetail: Watch(
         'invoice_line', 'discounts', {'additional_discount': ('Line discount', MONEY)},
         on_create=True, create_if=_has_line_discount, on_delete=True,
-        describe=lambda o: (f"Service invoice #{o.invoice_head_id}: {_item_name(o)}", 'invoice', o.invoice_head_id),
+        describe=lambda o: (f"Service invoice {_number(o, models.InvoiceHead, o.invoice_head_id)}: {_item_name(o)}", 'invoice', o.invoice_head_id),
         summary=_line_summary),
     models.ItemInvoiceHead: Watch(
         'item_sale', 'discounts', {'discount_amount': ('Bill discount', MONEY)},
         on_delete=True, status=True,
-        describe=lambda o: (f"Item sale #{o.id}", 'item_sale', o.id),
+        describe=lambda o: (f"Item sale {o.number}", 'item_sale', o.id),
         summary=_head_summary),
     models.ItemInvoiceDetail: Watch(
         'item_sale_line', 'discounts', {'additional_discount': ('Line discount', MONEY)},
         on_create=True, create_if=_has_line_discount, on_delete=True,
-        describe=lambda o: (f"Item sale #{o.item_invoice_head_id}: {_item_name(o)}", 'item_sale', o.item_invoice_head_id),
+        describe=lambda o: (f"Item sale {_number(o, models.ItemInvoiceHead, o.item_invoice_head_id)}: {_item_name(o)}", 'item_sale', o.item_invoice_head_id),
         summary=_line_summary),
     models.PurchaseOrderHead: Watch(
         'purchase_order', 'discounts', {'discount_pct': ('Discount %', PCT)},

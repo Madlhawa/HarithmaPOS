@@ -18,7 +18,7 @@ from harithmapos.views.invoice.forms import (
     InvoiceHeadCreateForm, InvoiceHeadUpdateForm, ItemInvoiceHeadCreateForm,
     ItemInvoiceHeadUpdateForm, InvoiceDetailCreateForm, InvoiceStatusForm,
 )
-from harithmapos import documents, job_status, ledger, lines, stock
+from harithmapos import documents, job_status, ledger, lines, numbering, stock
 from harithmapos.permissions import owner_required
 
 import harithmapos.views.utils as utils
@@ -46,8 +46,9 @@ def invoice_head():
     if query:
         pattern = f"%{query}%"
         conditions = [Vehicle.number.ilike(pattern), Customer.name.ilike(pattern)]
-        if query.isdigit():
-            conditions.append(InvoiceHead.id == int(query))
+        by_number = numbering.matches(InvoiceHead, query)
+        if by_number is not None:
+            conditions.append(by_number)
         invoices = (
             invoices
             .join(Vehicle, InvoiceHead.vehicle_id == Vehicle.id)
@@ -88,8 +89,9 @@ def item_invoice_head():
     invoices = ItemInvoiceHead.query
     if query:
         conditions = [Customer.name.ilike(f"%{query}%")]
-        if query.isdigit():
-            conditions.append(ItemInvoiceHead.id == int(query))
+        by_number = numbering.matches(ItemInvoiceHead, query)
+        if by_number is not None:
+            conditions.append(by_number)
         invoices = (
             invoices
             .outerjoin(Customer, ItemInvoiceHead.customer_id == Customer.id)
@@ -237,7 +239,7 @@ def invoice_head_detail(invoice_head_id):
             return redirect(here)
 
         if invoice_head.is_void:
-            flash(f"Invoice #{invoice_head.id} is void and cannot be changed.", category='warning')
+            flash(f"Invoice {invoice_head.number} is void and cannot be changed.", category='warning')
             return redirect(here)
 
         try:
@@ -262,7 +264,7 @@ def invoice_head_detail(invoice_head_id):
             _complete_documents(
                 invoice_head, form,
                 url_for('invoice_blueprint.print_invoice_head', invoice_head_id=invoice_head.id),
-                f"Invoice #{invoice_head.id} completed.")
+                f"Invoice {invoice_head.number} completed.")
             return redirect(url_for('dashboard_blueprint.dashboard'))
         else:
             _saved_message(form)
@@ -286,7 +288,7 @@ def invoice_head_detail(invoice_head_id):
     )
     return render_template(
         'invoice/update.html',
-        title=f"Invoice #{invoice_head.id}",
+        title=f"Invoice {invoice_head.number}",
         invoice_head=invoice_head,
         invoice_details=invoice_details,
         previous_visits=previous_visits,
@@ -300,7 +302,7 @@ def set_invoice_status(invoice_head_id):
     invoice_head = InvoiceHead.query.get_or_404(invoice_head_id)
     form = InvoiceStatusForm()
     if not invoice_head.is_draft:
-        flash(f"Invoice #{invoice_head.id} is {invoice_head.status_label.lower()}: its job can no longer move.",
+        flash(f"Invoice {invoice_head.number} is {invoice_head.status_label.lower()}: its job can no longer move.",
               category='warning')
     elif form.validate_on_submit():
         try:
@@ -386,7 +388,7 @@ def print_invoice_head(invoice_head_id):
     invoice_details = InvoiceDetail.query.filter(InvoiceDetail.invoice_head_id == invoice_head.id).order_by(InvoiceDetail.id).all()
     return render_template(
         'invoice/print_service.html',
-        title=f"Invoice #{invoice_head.id}",
+        title=f"Invoice {invoice_head.number}",
         head=invoice_head,
         details=invoice_details,
     )
@@ -410,7 +412,7 @@ def item_invoice_head_detail(item_invoice_head_id):
 
         if not item_invoice_head.is_draft:
             # Nothing on a completed or void sale's bill can change; money is taken with Record payment.
-            flash(f"Item sale #{item_invoice_head.id} is {item_invoice_head.status_label.lower()}, "
+            flash(f"Item sale {item_invoice_head.number} is {item_invoice_head.status_label.lower()}, "
                   "so it cannot be changed.", category='warning')
             return redirect(here)
 
@@ -435,7 +437,7 @@ def item_invoice_head_detail(item_invoice_head_id):
             _complete_documents(
                 item_invoice_head, form,
                 url_for('invoice_blueprint.print_item_invoice_head', item_invoice_head_id=item_invoice_head.id),
-                f"Item invoice #{item_invoice_head.id} completed.")
+                f"Item sale {item_invoice_head.number} completed.")
             return redirect(url_for('dashboard_blueprint.dashboard'))
 
         _saved_message(form)
@@ -448,7 +450,7 @@ def item_invoice_head_detail(item_invoice_head_id):
         item_invoice_details = documents.lines_of(item_invoice_head)
     return render_template(
         'invoice/item_update.html',
-        title=f"Item invoice #{item_invoice_head.id}",
+        title=f"Item sale {item_invoice_head.number}",
         item_invoice_head=item_invoice_head,
         item_invoice_details=item_invoice_details,
     )
@@ -462,7 +464,7 @@ def print_item_invoice_head(item_invoice_head_id):
         ItemInvoiceDetail.item_invoice_head_id == item_invoice_head.id).order_by(ItemInvoiceDetail.id).all()
     return render_template(
         'invoice/print_receipt.html',
-        title=f"Item invoice #{item_invoice_head.id}",
+        title=f"Item sale {item_invoice_head.number}",
         kind='item',
         head=item_invoice_head,
         details=details,

@@ -33,7 +33,7 @@
     <div class="c muted">{{ BUSINESS.address }}{% if BUSINESS.phone %}<br>{{ BUSINESS.phone }}{% endif %}</div>
     <hr>
     <table>
-        <tr><td>Sale #{{ head.id }}</td><td class="n">{{ head.created_dttm|local_dt('%d %b %Y %I:%M %p') }}</td></tr>
+        <tr><td>{{ 'Sale' if head.invoice_no else 'Draft' }} {{ head.number }}</td><td class="n">{{ head.created_dttm|local_dt('%d %b %Y %I:%M %p') }}</td></tr>
         {% if head.customer %}<tr><td colspan="2">Customer: {{ head.customer.name }}</td></tr>{% endif %}
     </table>
     <hr>

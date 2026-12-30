@@ -150,12 +150,12 @@ def _document_action(document, here, label, refund=False):
 
 def _invoice(invoice_head_id):
     invoice = db.get_or_404(InvoiceHead, invoice_head_id)
-    return invoice, url_for('invoice_blueprint.invoice_head_detail', invoice_head_id=invoice.id), f"invoice #{invoice.id}"
+    return invoice, url_for('invoice_blueprint.invoice_head_detail', invoice_head_id=invoice.id), f"invoice {invoice.number}"
 
 
 def _sale(item_invoice_head_id):
     sale = db.get_or_404(ItemInvoiceHead, item_invoice_head_id)
-    return sale, url_for('invoice_blueprint.item_invoice_head_detail', item_invoice_head_id=sale.id), f"item sale #{sale.id}"
+    return sale, url_for('invoice_blueprint.item_invoice_head_detail', item_invoice_head_id=sale.id), f"item sale {sale.number}"
 
 
 def _order(purchase_order_head_id):
