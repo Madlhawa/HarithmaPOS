@@ -1,5 +1,5 @@
 {% extends 'layout/base.html' %}
-{% from 'layout/macros.html' import csrf, field, autocomplete, post_button, payment_choice, rs, paid_history, pay_modal, doc_badge, void_banner, void_button, void_modal %}
+{% from 'layout/macros.html' import csrf, opened_fields, field, autocomplete, post_button, payment_choice, rs, paid_history, pay_modal, doc_badge, void_banner, void_button, void_modal %}
 {% block body %}
 {% set po = purchase_order_head %}
 <div class="page-head">
@@ -58,6 +58,7 @@
         {% if not po.is_void %}
         <form method="post" action="{{ url_for('purchase_order_blueprint.purchase_order_head_detail', purchase_order_head_id=po.id) }}">
             {{ csrf() }}
+        {{ opened_fields(po, ['supplier_id', 'supplier_invoice_id'], 'discount_pct') }}
             <div class="panel">
                 <div class="panel-head"><h2>Bill</h2></div>
                 <div class="panel-body">

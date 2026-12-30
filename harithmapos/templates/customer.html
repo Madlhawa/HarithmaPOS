@@ -5,6 +5,7 @@
 <div class="page-head">
     <div><h1>Customers</h1><p>Customers and the vehicles they bring in.</p></div>
     <div class="page-actions">
+        {% if is_owner() %}<a class="btn btn-quiet" href="{{ url_for('setup_blueprint.import_list', kind='customers') }}"><i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Import</a>{% endif %}
         <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#customerNewModal"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add customer</button>
     </div>
 </div>

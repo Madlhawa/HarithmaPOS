@@ -57,7 +57,7 @@ def lock(document):
     same moment take turns, and the second one works from what the first saved.
     """
     db.session.flush()
-    db.session.refresh(document, attribute_names=['doc_status'], with_for_update=True)
+    db.session.refresh(document, with_for_update=True)
     return document
 
 

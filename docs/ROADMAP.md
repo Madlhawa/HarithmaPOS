@@ -1,11 +1,11 @@
 # Harithma POS: improvement roadmap
 
-*Updated 16 November 2026.*
+*Updated 30 December 2026.*
 
 The site is now on HTTPS with nightly backups, and the owner has sales reporting and full staff payroll. What matters most next:
 
 1. Finish the last safety items that need an account or decision from the owner (uptime alerts).
-2. Close the gaps from the 16 November code review that can silently produce wrong data: tests on PostgreSQL, stock changes that can race, and two people editing the same invoice (section 1).
+2. Run the pilot at the shop, and fix what it shows. The gaps from the 16 November review that could silently produce wrong data are closed.
 3. Bring customers back with **service reminder SMS** and **vehicle history**.
 4. Add the remaining money views (profit after expenses, exports).
 
@@ -17,6 +17,7 @@ The site is now on HTTPS with nightly backups, and the owner has sales reporting
 
 | Date | Change |
 |---|---|
+| 30 Dec 2026 | **Ready for the pilot.** **Prices by vehicle type** (an owner's list of types; each item can have its own price for some; the invoice uses the one for the vehicle). **Running bill numbers** (INV-00001, SALE-00001) given at completion, with no gaps. A **setup checklist**, and **importing** items and customers from Excel with every problem listed before anything is saved. **Two people on one bill** no longer undo each other. Underneath: database indexes, database rules (stock never below zero, line quantities and discounts), row locks on bills, and the tests also run on PostgreSQL with every migration from nothing. |
 | 28 Nov 2026 | **Ready for the shop.** Production started fresh (only the user accounts and settings kept); a **dev site** (dev.harithma.lk, branch `dev`, its own data and password, never texts customers) where every change is tried first, and releases to production only through a pull request the owner merges. Backups are copied every night, **encrypted, to the shop's Google Drive** (a restore from Drive was tested). A public **privacy page**; *Staff sign in* moved to the home page footer. `deployment/deploy.sh` now builds all of this on a new server, including restoring from Drive. |
 | 16 Nov 2026 | **Queue without a bay or employee.** A vehicle can wait in the queue with no bay and nobody assigned (floor board: *Later*; new invoice: leave them empty). They are asked for when work starts: vacuuming and washing need both, polishing needs someone, Ready needs neither. Unassigned cards show *Choose bay and bring in*, and reports list such jobs as *Not assigned* / *No bay*. |
 | 16 Nov 2026 | **One vehicle per plate.** A plate can be registered once: CAB-1234, CAB 1234 and cab1234 count as the same plate, and the database refuses a second vehicle with it. Typing a known plate on the floor board or quick register uses the registered vehicle (bringing back an archived owner), and the vehicle search finds plates typed without the dash. A phone number may be shared (family, company cars), so saving a customer whose number another customer has only shows a warning naming them. |
@@ -54,7 +55,7 @@ The site is now on HTTPS with nightly backups, and the owner has sales reporting
 | 11 Nov 2026 | **Owner and counter-staff roles** and user management. |
 | 11 Nov 2026 | **Deploys through GitHub** with tracked database migrations and pre-deploy backups. |
 
-Tests: 144 automated tests cover billing, roles, settings, reports and payroll.
+Tests: 364 automated tests, run on SQLite and on PostgreSQL.
 
 ---
 
@@ -63,14 +64,10 @@ Tests: 144 automated tests cover billing, roles, settings, reports and payroll.
 | Item | Status | What is left | Effort |
 |---|---|---|---|
 | Backup restore test | Not started | Nobody has proved a backup can be restored. A weekly job that restores the latest dump into a scratch database and checks row counts, with an alert if it fails. | S |
-| Uptime alerts | **Needs the owner** | Create a free UptimeRobot or Better Stack account and point it at https://harithma.lk. | S |
+| Uptime alerts | **After the pilot** (owner's decision, 30 Dec) | Create a free UptimeRobot or Better Stack account and point it at https://harithma.lk. | S |
 | Purge cached old commits on GitHub | **Needs the owner** | Old commits with the removed database files can still be fetched by ID. Ask GitHub Support to purge cached views for Madlhawa/HarithmaPOS. Change the owner password if it was reused. | S |
 | www.harithma.lk | **Needs the owner** | Add a DNS A record for `www` → 143.110.179.155, then add it to the certificate. | S |
 | Error alerts | Partly done | Errors now show on the developer page. Still to do: an error tracker (Sentry or similar) that emails the developer with the traceback and the request, so nobody has to look. | S |
-| Tests on PostgreSQL | Not started | The tests run on SQLite but production runs PostgreSQL, so the payment append-only trigger, `timestamptz` behaviour and the migrations are never tested. Add a PostgreSQL service to GitHub Actions, run the tests on it, and run `flask db upgrade` from an empty database. | S |
-| Stock changes can race | Partly done | Every stock change now goes through `stock.py`, which locks the item's row and re-reads the quantity first (16 Nov). Still to do: a database check that stock can't go below zero, and a test on PostgreSQL proving two simultaneous sales can't both take the last one. | S |
-| Two people editing one invoice | Not started | The last save silently wins. Add a version number to invoices, sales and orders; a save based on an older version is refused with "someone else changed this, reload". | M |
-| Database indexes | Not started | Only primary keys exist on invoices, lines, customers and vehicles. Index invoice dates and status, customer and vehicle links, invoice-to-line links, plate number and customer phone. Fast now at ~1,000 invoices; slows steadily as data grows. | S |
 | Upgrade PostgreSQL and Python | Not started | PostgreSQL 14 stopped getting fixes on 12 Nov 2026 and Python 3.10 in Oct 2026. Ubuntu 22.04 still patches its own packages until Apr 2027. Plan a move to PostgreSQL 17 and Python 3.12 (or Ubuntu 24.04), tested on a copy first. | M |
 | Health check endpoint | Not started | Deploys and uptime checks use the login page, which doesn't prove the database answers. Add `/healthz` that runs a one-row query. | S |
 | Zero-downtime deploys | Not started | Reload gunicorn instead of restarting; a 502 was seen during one restart. | S |
@@ -101,8 +98,6 @@ What is already right: CSRF on every form, role checks on every route, secure an
 
 | Item | What to do | Effort |
 |---|---|---|
-| Gapless invoice numbers | Invoice numbers are database ids, so an abandoned draft leaves a gap. Give completed bills their own sequential number (needed for tax, and for a second station later). | M |
-| More database checks | Only the payment table has checks. Add them for quantity above zero, discount not above the price, and similar rules. | S |
 | Configurable stages | Service stages are hardcoded as 0–4 in code and data (also in section 2). | M |
 
 ---
@@ -112,7 +107,6 @@ What is already right: CSRF on every form, role checks on every route, secure an
 | Idea | What it gives | Effort |
 |---|---|---|
 | Service packages | One-click bundles (Basic wash, Full detail) at a fixed price. | M |
-| Price by vehicle type | Car, van, SUV, bike and three-wheeler priced separately for the same service. | M |
 | Split payments | Part cash, part card in one go at the counter; clearer tracking of credit balances. (Later part payments on completed bills are done.) | M |
 | Discount limits for staff | Owner-set maximum discount, with a reason recorded. | S |
 | Configurable stages | Owner edits the floor stages (fixed today: Waiting, Vacuuming, Washing, Polishing, Done). | M |
@@ -155,7 +149,7 @@ The sales dashboard is done. Still to do:
 | Expense categories | Group money out (rent, utilities, supplies) for that report. | S |
 | Daily summary to the owner | End-of-day SMS or email: vehicles, cash collected, unpaid jobs. | S |
 | Export | Download any list or report as Excel/CSV for the accountant. | S |
-| Tax and invoice numbering | Sequential invoice numbers and VAT/SSCL lines if the business registers. | M |
+| Tax and invoice numbering | VAT/SSCL lines if the business registers. (Sequential numbers are done.) | M |
 
 ---
 
@@ -204,7 +198,6 @@ Attendance and payroll are live. Possible follow-ups:
 
 | Idea | What it gives | Effort |
 |---|---|---|
-| Paging everywhere | Invoices, customers and payments pages as lists grow. | S |
 | Remove unused images | The original photos in `static/frontpage/images` (43 MB) and the old carousel files are no longer used. | S |
 | More server memory | The 1 GB droplet has swap and about 80 MB free; move to 2 GB before adding anything that runs in the background. | S |
 | Linting and type checks | ruff (lint and format) and mypy in CI, with pre-commit hooks. | S |
@@ -220,7 +213,6 @@ Attendance and payroll are live. Possible follow-ups:
 |---|---|---|
 | Background jobs | SMS and email are sent inside the page request, so a slow gateway freezes the counter for up to 10 s, with no retry. A small job queue (for example RQ, or a database-backed queue) and a log of every message sent. | M |
 | Scheduled tasks | One place for timed jobs: reminder SMS, daily summary, backup checks. Builds on background jobs. | S |
-| Staging copy | A second instance with a copy of the data to try changes and migrations on before production. | M |
 | Database connection safeguards | `pool_pre_ping`, a statement timeout, and recycling gunicorn workers after a number of requests. | S |
 | Log retention and search | Logs stay in the systemd journal only. Set a retention policy, and ship them somewhere searchable if the error tracker isn't enough. | S |
 
@@ -241,9 +233,9 @@ Attendance and payroll are live. Possible follow-ups:
 | Phase | Items |
 |---|---|
 | **Now** (owner actions, ~1 day) | Uptime alerts, GitHub cache purge. |
-| **Then** (~1–2 weeks) | Tests on PostgreSQL, stock race, edit conflicts, indexes, error tracker, health check, backup restore test, the small security items (1a) |
+| **Then** (~1–2 weeks) | Error tracker, health check, backup restore test, the small security items (1a) |
 | **Next** (~3–4 weeks) | Service reminder SMS, vehicle history and customer profile, profit after expenses, daily summary, export. |
-| **Soon after** | PostgreSQL and Python upgrade, background jobs, staging copy, browser tests, linting and coverage, gapless invoice numbers. |
-| **Later** | Packages and vehicle-type pricing, split payments and cash-up, staff clock-in and leave requests, loyalty and feedback, bookings and queue screen. |
+| **Soon after** | PostgreSQL and Python upgrade, background jobs, browser tests, linting and coverage. |
+| **Later** | Service packages, split payments and cash-up, staff clock-in and leave requests, loyalty and feedback, bookings and queue screen. |
 
 Estimates are rough, not quotes.

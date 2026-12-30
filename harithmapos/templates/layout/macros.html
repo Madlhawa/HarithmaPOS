@@ -70,6 +70,12 @@
 </div>
 {% endmacro %}
 
+{# What a bill page showed when it was opened, sent back on save so two people don't undo each other (edits.py). #}
+{% macro opened_fields(head, fields, discount='discount_amount') -%}
+<input type="hidden" name="opened" value="{{ opened(head, *fields) }}">
+<span id="opened-bill" data-sync hidden><input type="hidden" name="opened_bill" value="{{ opened_bill(head, discount) }}"></span>
+{%- endmacro %}
+
 {# The kind of vehicle, which decides prices. Shown only when the owner has a list of them. #}
 {% macro vehicle_type_select(prefix, value=none, wrap='mb-3') %}
 {% set types = vehicle_types() %}

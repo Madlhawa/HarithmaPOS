@@ -66,6 +66,7 @@
             {{ nav_link('reports_blueprint.staff', 'people', 'Staff', ep == 'reports_blueprint.staff') }}
 
             <div class="side-group">Setup</div>
+            {{ nav_link('setup_blueprint.checklist', 'list-check', 'Checklist', ep.startswith('setup_blueprint.')) }}
             {{ nav_link('washbay_blueprint.washbay', 'droplet', 'Wash bays', ep.startswith('washbay_blueprint.')) }}
             {{ nav_link('vehicle_type_blueprint.vehicle_types', 'truck-front', 'Vehicle types', ep.startswith('vehicle_type_blueprint.')) }}
             {{ nav_link('user_blueprint.users', 'person-lock', 'Users', ep in ('user_blueprint.users', 'user_blueprint.register', 'user_blueprint.update_user')) }}

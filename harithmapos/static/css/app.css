@@ -1349,3 +1349,16 @@ tr.is-reversed td.num, .history li.is-reversed .num { text-decoration: line-thro
 .type-bar-label { font-weight: 500; margin-right: 0.35rem; }
 .type-bar .btn:disabled { opacity: 1; }
 .type-bar.is-missing { background: var(--h-amber-soft); }
+
+/* Setup checklist and spreadsheet import. */
+.checklist { list-style: none; margin: 0; padding: 0; }
+.checklist li { display: flex; align-items: center; gap: 0.9rem; padding: 0.85rem 1rem; border-top: 1px solid var(--h-line); }
+.checklist li:first-child { border-top: 0; }
+.checklist li > .bi { font-size: 1.25rem; color: var(--h-muted); }
+.checklist li.is-done > .bi { color: var(--h-green); }
+.checklist-text { flex: 1; min-width: 0; }
+.checklist-actions { display: flex; gap: 0.45rem; flex-wrap: wrap; justify-content: flex-end; }
+.import-result.is-bad { background: var(--h-red-soft); }
+.import-result.is-good { background: var(--h-green-soft); }
+.import-result .import-rows { max-height: 24rem; overflow-y: auto; background: var(--h-surface); }
+@media (max-width: 575.98px) { .checklist li { flex-wrap: wrap; } .checklist-actions { width: 100%; justify-content: flex-start; padding-left: 2.15rem; } }

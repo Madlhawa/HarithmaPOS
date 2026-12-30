@@ -18,7 +18,7 @@ from harithmapos.views.invoice.forms import (
     InvoiceHeadCreateForm, InvoiceHeadUpdateForm, ItemInvoiceHeadCreateForm,
     ItemInvoiceHeadUpdateForm, InvoiceDetailCreateForm, InvoiceStatusForm,
 )
-from harithmapos import documents, job_status, ledger, lines, numbering, stock
+from harithmapos import documents, edits, job_status, ledger, lines, numbering, stock
 from harithmapos.permissions import owner_required
 
 import harithmapos.views.utils as utils
@@ -244,7 +244,7 @@ def invoice_head_detail(invoice_head_id):
 
         try:
             _save_service_invoice(invoice_head, form)
-        except job_status.JobError as exc:
+        except (job_status.JobError, documents.DocumentError) as exc:
             db.session.rollback()
             flash(str(exc), category='warning')
             return redirect(here)
@@ -410,6 +410,7 @@ def item_invoice_head_detail(item_invoice_head_id):
             utils.flash_form_errors(form)
             return redirect(here)
 
+        documents.lock(item_invoice_head)
         if not item_invoice_head.is_draft:
             # Nothing on a completed or void sale's bill can change; money is taken with Record payment.
             flash(f"Item sale {item_invoice_head.number} is {item_invoice_head.status_label.lower()}, "
@@ -417,14 +418,18 @@ def item_invoice_head_detail(item_invoice_head_id):
             return redirect(here)
 
         try:
-            if form.customer_id.data is not None:
-                customer = db.session.get(Customer, form.customer_id.data)
-                if customer:
-                    item_invoice_head.customer_id = customer.id
-            item_invoice_head.discount_amount = form.discount_amount.data or 0
+            typed = {'discount_amount': ('bill discount', form.discount_amount.data or 0)}
+            if form.customer_id.data is not None and db.session.get(Customer, form.customer_id.data):
+                typed['customer_id'] = ('customer', form.customer_id.data)
+            for name, value in edits.merge(item_invoice_head, request.form, typed).items():
+                setattr(item_invoice_head, name, value)
             item_invoice_head.update_dttm = utcnow()
             lines.recalculate(item_invoice_head)
             db.session.commit()
+        except documents.DocumentError as exc:
+            db.session.rollback()
+            flash(str(exc), category='warning')
+            return redirect(here)
         except Exception:
             db.session.rollback()
             logger.exception("Could not save item invoice %s", item_invoice_head_id)
@@ -616,6 +621,7 @@ def decrease_quantity_item_invoice_detail(item_invoice_detail_id):
 def _complete(head):
     """Draft -> completed (and the job Done). Returns False, with a message, if it cannot be."""
     try:
+        edits.require_same_lines(documents.lock(head), request.form)
         job_done = documents.complete(head, current_user)
         db.session.commit()
     except documents.DocumentError as exc:
@@ -629,19 +635,23 @@ def _complete(head):
 
 def _save_service_invoice(invoice_head, form):
     """Apply the right-hand panel of the service invoice screen and commit."""
-    if form.employee_id.data is not None:
-        employee = db.session.get(Employee, form.employee_id.data)
-        if employee:
-            invoice_head.employee_id = employee.id
-    if form.washbay_id.data is not None:
-        washbay = db.session.get(WashBay, form.washbay_id.data)
-        if washbay:
-            invoice_head.washbay_id = washbay.id
+    documents.lock(invoice_head)
+    typed = {'current_milage': ('mileage', form.current_milage.data),
+             'next_milage_in': ('next service distance', form.next_milage_in.data)}
+    if form.employee_id.data is not None and db.session.get(Employee, form.employee_id.data):
+        typed['employee_id'] = ('employee', form.employee_id.data)
+    if form.washbay_id.data is not None and db.session.get(WashBay, form.washbay_id.data):
+        typed['washbay_id'] = ('wash bay', form.washbay_id.data)
+    if invoice_head.is_draft:
+        typed['discount_amount'] = ('bill discount', form.discount_amount.data or 0)
+        if form.service_status.data is not None and not form.complete_invoice.data:
+            typed['service_status'] = ('status', form.service_status.data)
+    values = edits.merge(invoice_head, request.form, typed)
+    new_status = values.pop('service_status', None)
+    for name, value in values.items():
+        setattr(invoice_head, name, value)
 
-    current = form.current_milage.data
-    interval = form.next_milage_in.data
-    invoice_head.current_milage = current
-    invoice_head.next_milage_in = interval
+    current, interval = invoice_head.current_milage, invoice_head.next_milage_in
     if current is not None and interval:
         invoice_head.next_milage = current + interval
     else:
@@ -651,9 +661,7 @@ def _save_service_invoice(invoice_head, form):
     status_changed = False
     if invoice_head.is_draft:
         # The bill is still open: its discount can change, and the job can move between stages.
-        invoice_head.discount_amount = form.discount_amount.data or 0
-        if not form.complete_invoice.data:
-            status_changed = job_status.change(invoice_head, form.service_status.data)
+        status_changed = job_status.change(invoice_head, new_status)
         lines.recalculate(invoice_head)
     db.session.commit()
 

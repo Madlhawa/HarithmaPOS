@@ -4,7 +4,7 @@ Harithma POS runs the counter at Harithma Service Center: it tracks every vehicl
 
 This guide explains every page, button and field. If you are new, read **Getting started** and **A typical day** first, then look pages up as you need them.
 
-*Written for the version running at https://harithma.lk in November 2026.*
+*Written for the version running at https://harithma.lk in December 2026.*
 
 ---
 
@@ -23,7 +23,7 @@ This guide explains every page, button and field. If you are new, read **Getting
 11. [Suppliers](#11-suppliers)
 12. [Staff: attendance, payroll, advances, employees](#12-staff)
 13. [Reports: Sales and Staff](#13-reports-sales)
-14. [Setup: wash bays, users, settings, audit log](#14-setup)
+14. [Setup: checklist, importing, wash bays, vehicle types, users, settings, audit log](#14-setup)
 15. [Your account](#15-your-account)
 16. [What customers see](#16-what-customers-see)
 17. [How money and stock are worked out](#17-how-money-and-stock-are-worked-out)
@@ -36,7 +36,7 @@ This guide explains every page, button and field. If you are new, read **Getting
 
 ### Signing in
 
-Open **https://harithma.lk** and click **Staff sign in** (top right), or go straight to https://harithma.lk/app/login.
+Open **https://harithma.lk** and click **Staff sign in** (at the bottom of the page), or go straight to https://harithma.lk/app/login.
 
 | Field | What to enter |
 |---|---|
@@ -113,7 +113,7 @@ Owners see extra sections in the menu. If a staff member opens an owner-only pag
 
 ### Finish setting up
 
-Shown only until the station has at least one wash bay, one employee and one item. Each link takes an owner to the page where they add it.
+Shown only until the station has at least one wash bay, one employee and one item. Each link takes an owner to the page where they add it, and **Open the setup checklist** shows everything there is to set up (see [Setup](#14-setup)).
 
 ### Today's numbers
 
@@ -160,6 +160,7 @@ Each bay shows the vehicle in it and its stage, or **Free** with a **Start a ser
 | Customer name | Required. |
 | Phone | Needed for SMS updates. |
 | Vehicle number | Required, up to 8 characters, e.g. `CAB-1234`. |
+| Vehicle type | Car, van, SUV and so on. It decides the price of services charged differently by type. |
 | Make, Model, Year | Optional, e.g. Toyota, Axio, 2016. |
 
 **Save and start a service** saves both and opens *New service* with the vehicle filled in.
@@ -217,7 +218,7 @@ Rules the board keeps:
 
 Opened from a plate, **Open**, **Bill and finish**, or the [Service invoices list](#5-service-invoices-list). Everything about one visit is here.
 
-**Header:** the number plate, customer and phone, invoice number, when it was opened and how long ago, and the current stage. **Print** opens the print window for the invoice (LQ-350 layout) without leaving the page.
+**Header:** the number plate, customer and phone, invoice number (`INV-00012` once completed; a draft shows `#` and a temporary number), when it was opened and how long ago, and the current stage. **Print** opens the print window for the invoice (LQ-350 layout) without leaving the page.
 
 Adding, removing or changing the quantity of a line, and ticking customer requests, update that part of the page in place: the page doesn't reload or jump back to the top, and the bill totals on the right follow. The same goes for purchase order lines, the dashboard's stage buttons and the floor board.
 
@@ -230,6 +231,10 @@ The checklist at the top of the left side: what the customer asked for when the 
 - **✕** removes a request that was noted by mistake.
 - The heading shows how many are done; **All done** when every request is ticked. While some are open the panel has an amber edge.
 - **Complete and print receipt** asks first if any request is not ticked off, and lists them.
+
+### Kind of vehicle
+
+The bar above the items shows which vehicle type's prices are used. If it asks **What kind of vehicle is it?**, tap the right one: it is saved on the vehicle for next time. Changing it on an open bill gives the items already added the price for the new type (only those with prices by vehicle type). A completed bill never changes.
 
 ### Adding services and items (left)
 
@@ -300,6 +305,14 @@ Every service invoice, item sale and purchase order is in one of three states, s
 
 Nothing is ever deleted: drafts that are not needed are voided too ("customer left").
 
+### Bill numbers
+
+A bill gets its number when it is **completed**: `INV-00001`, `INV-00002` … for service invoices and `SALE-00001` … for item sales, with no gaps. Until then it is a draft with a temporary number such as `#57`. A voided bill keeps its number. In the search boxes, `INV-00012`, `inv 12` and `12` all find it.
+
+### Two people on the same bill
+
+If someone else changes a bill while you have it open, saving keeps both sets of changes. Only when you both changed **the same box** is your save refused: the page names the box and shows their change, so you can decide. **Complete** is also refused if the items changed since you opened the page: check the total and press it again.
+
 
 ---
 
@@ -358,7 +371,9 @@ The same **Add a service or item / Quantity / Extra discount / Add** row and lin
 | Pencil | Edit the customer. |
 | Archive box *(owners)* | Archive the customer: they leave the list and search, and their invoices, payments and vehicles are kept. **Archived** at the top shows them, with **Restore**. Starting a job, a sale or a vehicle for them brings them back by itself. |
 
-**Vehicle fields:** **Owner** (pick a customer, which also moves a vehicle to a new owner), **Vehicle number** (required, up to 8 characters), **Year**, **Make**, **Model**.
+**Vehicle fields:** **Owner** (pick a customer, which also moves a vehicle to a new owner), **Vehicle number** (required, up to 8 characters), **Vehicle type** (decides prices), **Year**, **Make**, **Model**.
+
+**Import** *(owners)* adds many customers and vehicles from a spreadsheet: see [Setup](#14-setup).
 
 The special customer *Walk-in* is used for anonymous counter sales and cannot be archived.
 
@@ -400,6 +415,7 @@ Customer payments are taken on the invoice (**Complete**, **Record payment**), s
 | Control | What it does |
 |---|---|
 | **Add item** *(owners)* | Opens the item form. |
+| **Import** *(owners)* | Adds many items from a spreadsheet: see [Setup](#14-setup). |
 | Search | By name. |
 | **All / Running low / Services** | Filters. *Running low* = stock at or below the level set in Settings. |
 | Pencil / archive box *(owners)* | Edit, or archive: the item leaves the list and search and can't be sold or bought, while old invoices and its stock history are kept. **Archived** (next to *Services*) shows archived items, with **Restore**. |
@@ -417,9 +433,10 @@ Columns: item (with description and unit), **In stock** (red when low; *Service*
 | Quantity in stock | How many you have now. Only for stock items. |
 | Cost | What it costs you (labour/material estimate for services). Used for gross profit. |
 | Price | What the customer pays. |
+| Price by vehicle type | Optional, one box per type. Fill in only the types charged differently; empty means the normal price. Used on service invoices, never on item sales. |
 | Discount % | Optional automatic discount on every sale, e.g. 10. |
 
-Stock changes automatically: down when added to an invoice or sale, back up when a line is removed or an invoice is cancelled, and up when added to a purchase order. Editing the quantity here sets it directly (use this after a stock count).
+Stock changes automatically: down when added to an invoice or sale, back up when a line is removed or an invoice is cancelled, and up when added to a purchase order. Editing the quantity here sets it directly (use this after a stock count). Stock can never go below zero: taking back a delivery that has partly been sold is refused until the count is corrected.
 
 ### Stock history
 
@@ -652,6 +669,26 @@ A yellow warning appears if register days are **not marked**: those days are lef
 
 ## 14. Setup
 
+### Checklist
+
+*Setup → Checklist (owners).* Everything to set up, with what is done, what is **Needed** before the first bill (wash bays, employees, services with prices) and what is optional.
+
+### Importing from a spreadsheet
+
+*Checklist → Import a spreadsheet, or **Import** on the Items and Customers pages (owners).*
+
+1. **Download the template** (Excel). Fill in its first sheet; the second has examples. Yellow headings are needed.
+   - **Items:** one row each. Leave *Quantity in stock* empty for a service. There is a *Price for …* column for each vehicle type.
+   - **Customers:** one row per vehicle. For someone with two, repeat the name and phone.
+2. Choose the file and press **Check the file**. Nothing is saved; it says what would be added, or lists every row to fix.
+3. Choose it again and press **Import**.
+
+If any row has a problem, nothing is saved. Items and vehicles already in the system are left exactly as they are, so sending a file twice does no harm. Up to 2,000 rows at a time, .xlsx or .csv.
+
+### Vehicle types
+
+*Setup → Vehicle types (owners).* The kinds of vehicle you charge differently for. It starts with Motorbike, Three-wheeler, Car, Van and SUV: rename, add or delete to match your price list. A type in use by a vehicle or a price can't be deleted. The prices themselves are on each item.
+
 ### Wash bays
 
 *Setup → Wash bays (owners).* **Add wash bay**: Name (required, e.g. "Bay 1" or "Lift"), Capacity (tons), Remarks. Bays appear on the dashboard and in every *Wash bay* list.
@@ -792,7 +829,7 @@ Receipts print from the browser on the counter computer, through Chrome's print 
 
 **Payroll is wrong after finalising.** If nobody is paid yet, **Reopen as draft**. If someone is paid, reverse their wage payment on Payments first, then reopen.
 
-**Prices changed.** Items → pencil → change **Price** (and **Cost**). Existing invoices keep the old prices.
+**Prices changed.** Items → pencil → change **Price**, the prices by vehicle type, and **Cost**. Existing invoices keep the old prices.
 
 **The SMS buttons are greyed out.** The customer has no phone number (add one on the Customers page), or that text was already sent. If a text fails, the message at the top says why: often SMS is switched off or not set up in Settings.
 

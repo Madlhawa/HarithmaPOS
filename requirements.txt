@@ -32,6 +32,9 @@ pillow==12.3.0
 # Timezone Handling
 pytz==2026.6
 
+# Reading and writing Excel files (spreadsheet import)
+openpyxl==3.1.5
+
 # Production Server
 gunicorn==27.0.0
 

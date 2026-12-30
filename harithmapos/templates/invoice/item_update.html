@@ -1,5 +1,5 @@
 {% extends 'layout/base.html' %}
-{% from 'layout/macros.html' import csrf, rs, autocomplete, field, payment_choice, totals, paid_history, pay_modal, doc_badge, void_banner, void_button, void_modal %}
+{% from 'layout/macros.html' import csrf, opened_fields, rs, autocomplete, field, payment_choice, totals, paid_history, pay_modal, doc_badge, void_banner, void_button, void_modal %}
 {% block body %}
 {% set inv = item_invoice_head %}
 <div class="page-head">
@@ -26,6 +26,7 @@
         {% if inv.is_draft %}
         <form method="post" action="{{ url_for('invoice_blueprint.item_invoice_head_detail', item_invoice_head_id=inv.id) }}">
             {{ csrf() }}
+            {{ opened_fields(inv, ['customer_id']) }}
             <div class="panel">
                 <div class="panel-head"><h2>Bill</h2></div>
                 <div class="panel-body">

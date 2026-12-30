@@ -8,7 +8,7 @@ from harithmapos import db, config
 from harithmapos.billing import money, to_decimal
 from harithmapos.timeutils import utcnow
 from harithmapos.models import PurchaseOrderHead, PurchaseOrderDetail, Supplier, Item
-from harithmapos import documents, ledger, lines, stock
+from harithmapos import documents, edits, ledger, lines, stock
 from harithmapos.views.purchase_order.forms import (
     PurchaseOrderHeadCreateForm, PurchaseOrderHeadUpdateForm, PurchaseOrderDetailCreateForm,
 )
@@ -94,21 +94,27 @@ def purchase_order_head_detail(purchase_order_head_id):
             utils.flash_form_errors(form)
             return redirect(here)
 
+        documents.lock(purchase_order_head)
         if purchase_order_head.is_void:
             flash(f"Purchase order #{purchase_order_head.id} is void and cannot be changed.", category='warning')
             return redirect(here)
 
         try:
-            purchase_order_head.supplier_invoice_id = form.supplier_invoice_id.data   # a reference: always editable
+            typed = {'supplier_invoice_id': ("supplier's invoice number", form.supplier_invoice_id.data)}   # always editable
+            if purchase_order_head.is_draft:
+                typed['discount_pct'] = ('discount', form.discount_pct.data or 0)
+                if form.supplier_id.data is not None and db.session.get(Supplier, form.supplier_id.data):
+                    typed['supplier_id'] = ('supplier', form.supplier_id.data)
+            for name, value in edits.merge(purchase_order_head, request.form, typed).items():
+                setattr(purchase_order_head, name, value)
             purchase_order_head.update_dttm = utcnow()
             if purchase_order_head.is_draft:
-                if form.supplier_id.data is not None:
-                    supplier = db.session.get(Supplier, form.supplier_id.data)
-                    if supplier:
-                        purchase_order_head.supplier_id = supplier.id
-                purchase_order_head.discount_pct = form.discount_pct.data or 0
                 lines.recalculate(purchase_order_head)
             db.session.commit()
+        except documents.DocumentError as exc:
+            db.session.rollback()
+            flash(str(exc), category='warning')
+            return redirect(here)
         except Exception:
             db.session.rollback()
             logger.exception("Could not save purchase order %s", purchase_order_head_id)
@@ -117,6 +123,7 @@ def purchase_order_head_detail(purchase_order_head_id):
 
         if form.complete_purchase_order.data:
             try:
+                edits.require_same_lines(documents.lock(purchase_order_head), request.form)
                 documents.complete(purchase_order_head, current_user)
                 db.session.commit()
             except documents.DocumentError as exc:

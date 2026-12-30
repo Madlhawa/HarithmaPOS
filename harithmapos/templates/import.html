@@ -1,0 +1,58 @@
+{% extends 'layout/base.html' %}
+{% from 'layout/macros.html' import csrf %}
+{% block body %}
+<div class="page-head">
+    <div><h1>Import {{ label }}</h1><p>From an Excel (.xlsx) or .csv file, up to 2,000 rows at a time.</p></div>
+    <div class="page-actions"><a class="btn btn-quiet" href="{{ back }}">Back to the list</a></div>
+</div>
+
+{% if problem %}
+<div class="panel import-result is-bad" role="alert"><div class="panel-body"><strong>Nothing was saved.</strong> {{ problem }}</div></div>
+{% elif result and result.problems %}
+<div class="panel import-result is-bad" role="alert">
+    <div class="panel-head"><h2>{{ result.problems|length }} thing{{ '' if result.problems|length == 1 else 's' }} to fix. Nothing was saved.</h2></div>
+    <div class="table-responsive import-rows"><table class="table table-list">
+        <thead><tr><th>Row</th><th>What to fix</th></tr></thead>
+        <tbody>{% for number, text in result.problems[:200] %}<tr><td class="num">{{ number }}</td><td>{{ text }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if result.problems|length > 200 %}<div class="panel-body">And {{ result.problems|length - 200 }} more.</div>{% endif %}
+</div>
+{% elif result %}
+<div class="panel import-result is-good" role="status">
+    <div class="panel-body">
+        <strong>The file is fine. Nothing has been saved yet.</strong>
+        Importing it will add {{ result.summary or 'nothing new' }}{% if result.skipped %}, and leave {{ result.skipped|length }} already in the system as they are{% endif %}.
+        {% if result.unused %}<div class="mt-1">Not read: {{ result.unused|join(', ') }}.</div>{% endif %}
+        <div class="mt-1">Choose the file again and press Import.</div>
+    </div>
+    {% if result.skipped %}
+    <details class="panel-body border-top"><summary>Rows that are left out</summary>
+        <ul class="mb-0 mt-2">{% for number, text in result.skipped[:200] %}<li>Row {{ number }}: {{ text }}</li>{% endfor %}</ul>
+    </details>
+    {% endif %}
+</div>
+{% endif %}
+
+<div class="panel">
+    <div class="panel-head"><h2>1. Fill in the template</h2></div>
+    <div class="panel-body">
+        <p>It has the right headings, and examples on its second sheet.</p>
+        <a class="btn btn-quiet" href="{{ url_for('setup_blueprint.import_template', kind=kind) }}"><i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Download the template</a>
+        <p class="form-hint mt-3 mb-0">Columns: {% for name, needed in columns %}{{ name }}{% if needed %} (needed){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}.
+        {% if kind == 'items' %}Leave the quantity empty for a service.{% else %}One row per vehicle; repeat the name and phone for someone with two.{% endif %}</p>
+    </div>
+</div>
+<form class="panel" method="post" enctype="multipart/form-data">
+    {{ csrf() }}
+    <div class="panel-head"><h2>2. Check it, then import it</h2></div>
+    <div class="panel-body">
+        <label class="form-label" for="import-file">Your file</label>
+        <input class="form-control" type="file" id="import-file" name="file" accept=".xlsx,.csv" required>
+        <div class="form-hint">If any row has a problem, nothing is saved and every problem is listed. What is already in the system is never changed.</div>
+    </div>
+    <div class="panel-body border-top d-flex gap-2">
+        <button type="submit" name="check" value="1" class="btn btn-quiet">Check the file</button>
+        <button type="submit" name="save" value="1" class="btn btn-primary">Import</button>
+    </div>
+</form>
+{% endblock %}

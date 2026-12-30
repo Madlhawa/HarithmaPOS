@@ -15,9 +15,9 @@ Point-of-sale for Harithma Service Center: service jobs on the floor, invoices a
 
 ## Workflow for every change
 
-1. Work on the `dev` branch (`git switch dev`). Make the change in this repository. Add or update tests in `tests/` (they run on in-memory SQLite).
-2. Run the whole suite with `.claude/scripts/run-tests.sh` (about 4 minutes; run it in the background). It records which code passed; **a hook refuses `git push` unless the code being pushed passed**, apart from changes to `*.md` files.
-3. A change with a migration: test it on a throwaway copy of the production database with `/migtest` (`.claude/scripts/migtest.sh`). **A hook refuses `flask db upgrade/downgrade/stamp` anywhere else.** Give each migration a new revision id; `tests/test_migration_ids.py` fails on a duplicate.
+1. Work on the `dev` branch (`git switch dev`). Make the change in this repository. Add or update tests in `tests/` (in-memory SQLite by default; GitHub Actions also runs them on PostgreSQL. To do that here, set `HARITHMA_TEST_DATABASE_URI` to a database whose name ends in `_test`: the tests wipe it).
+2. Run the whole suite with `.claude/scripts/run-tests.sh` (about 2 minutes; run it in the background). It records which code passed; **a hook refuses `git push` unless the code being pushed passed**, apart from changes to `*.md` files.
+3. A change with a migration: test it on a throwaway copy of the production database with `/migtest` (`.claude/scripts/migtest.sh`; `MIGTEST_FROM=dev` copies the dev data instead). **A hook refuses `flask db upgrade/downgrade/stamp` anywhere else.** Give each migration a new revision id; `tests/test_migration_ids.py` fails on a duplicate.
 4. Commit and `git push origin dev`. Commit messages end with the co-author line. GitHub Actions runs the tests again and deploys to the dev site. **A hook refuses any push to `main`.**
 5. `/deploy-check dev <sha>` waits for the dev deploy and checks the dev service and its log.
 6. Check the change on https://dev.harithma.lk (Claude in Chrome, or read-only `psql -d harithma_dev`). Test data there is fine, it's a copy. Then ask the owner to try it on the dev site.
@@ -41,6 +41,7 @@ Point-of-sale for Harithma Service Center: service jobs on the floor, invoices a
 - `harithmapos/lines.py`: the only code that adds, removes or changes invoice, sale and purchase order lines. It does the matching stock movement and works out the totals again. Lines keep the item's name and prices as sold (`models.SoldAs`).
 - `harithmapos/stock.py`: the only code that changes `Item.quantity`. Every change locks the item's row and writes a `StockMovement` in the same transaction.
 - `harithmapos/documents.py`: draft → completed → void for invoices, item sales and purchase orders. `ledger.py`: payments, append-only (mistakes are reversed, never edited).
+- `harithmapos/numbering.py`: bill numbers (INV-, SALE-), given only in `documents.complete`. Show a bill with `document.number`, never its id. `pricing.py`: prices by vehicle type. `edits.py`: two people saving the same bill. `importer.py`: spreadsheets, all or nothing.
 - `harithmapos/job_status.py`: a service job's floor stage. Vacuuming and washing need a bay and an employee, polishing an employee; the queue needs neither.
 - `harithmapos/archive.py`: archive and restore. A new invoice, sale, vehicle or order for an archived customer or supplier restores them.
 - Routes (`harithmapos/views/*/routes.py`) only read the form, call one of the modules above, commit and show the result. No route sets `.quantity` itself (a test checks this).

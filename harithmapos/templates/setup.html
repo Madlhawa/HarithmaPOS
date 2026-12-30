@@ -1,0 +1,26 @@
+{% extends 'layout/base.html' %}
+{% block body %}
+<div class="page-head">
+    <div><h1>Setup checklist</h1><p>{{ 'Everything needed for the first bill is in place.' if ready else 'Do the steps marked Needed before the first bill. The rest can wait.' }}</p></div>
+</div>
+<div class="panel">
+    <ol class="checklist">
+        {% for s in steps %}
+        <li class="{{ 'is-done' if s.done }}">
+            <i class="bi bi-{{ 'check-circle-fill' if s.done else 'circle' }}" aria-hidden="true"></i>
+            <div class="checklist-text">
+                <div class="cell-main">{{ s.title }}
+                    {% if s.done %}<span class="tag tag-good">{{ s.count if s.count else 'Done' }}{% if s.count %} added{% endif %}</span>
+                    {% elif s.needed %}<span class="tag tag-warn">Needed</span>{% else %}<span class="tag">Optional</span>{% endif %}
+                </div>
+                <div class="cell-sub">{{ s.why }}</div>
+            </div>
+            <div class="checklist-actions">
+                {% if s.importing %}<a class="btn btn-quiet btn-sm" href="{{ url_for('setup_blueprint.import_list', kind=s.importing) }}">Import a spreadsheet</a>{% endif %}
+                <a class="btn btn-sm {{ 'btn-quiet' if s.done or not s.needed else 'btn-primary' }}" href="{{ s.url }}">Open</a>
+            </div>
+        </li>
+        {% endfor %}
+    </ol>
+</div>
+{% endblock %}

@@ -2,7 +2,7 @@
 
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
-from harithmapos import config, pricing
+from harithmapos import config, edits, pricing
 from harithmapos.billing import to_decimal
 from harithmapos.permissions import user_is_owner
 from harithmapos.devtools import user_is_developer
@@ -137,6 +137,8 @@ def register_template_helpers(app):
         is_developer=user_is_developer,
         # Change this when app.css / app.js change so browsers fetch the new files.
         ASSET_VERSION='30',
+        opened=edits.opened,
+        opened_bill=edits.opened_bill,
         vehicle_types=pricing.vehicle_types,
         IS_DEV_SITE=config.IS_DEV_SITE,
     )

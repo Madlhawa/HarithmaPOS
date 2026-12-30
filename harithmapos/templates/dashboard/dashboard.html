@@ -39,6 +39,7 @@
             <li class="{{ 'is-done' if setup.employees }}"><a href="{{ url_for('employee_blueprint.employee') }}">Add your employees</a></li>
             <li class="{{ 'is-done' if setup.items }}"><a href="{{ url_for('item_blueprint.item') }}">Add your services and stock items</a></li>
         </ol>
+        <a class="btn btn-primary btn-sm mt-2" href="{{ url_for('setup_blueprint.checklist') }}">Open the setup checklist</a>
         {% endif %}
     </div>
 </div>

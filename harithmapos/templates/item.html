@@ -7,6 +7,7 @@
     <div><h1>Items</h1><p>Services you charge for and the stock you sell.</p></div>
     {% if is_owner() %}
     <div class="page-actions">
+        <a class="btn btn-quiet" href="{{ url_for('setup_blueprint.import_list', kind='items') }}"><i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Import</a>
         <button type="button" class="btn btn-primary" data-edit-modal="#itemNewModal" data-values='{"quantity": "0"}'><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add item</button>
     </div>
     {% endif %}
