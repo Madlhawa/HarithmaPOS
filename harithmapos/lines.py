@@ -13,12 +13,14 @@ the form, call one of these and show the result.
     arithmetic and the rounding).
   * A line keeps the item's name, cost, price and automatic discount as they
     were when it was added (models.SoldAs). Changing the item later, or +/- on
-    a draft line, never reprices it.
+    a draft line, never reprices it. The one exception is changing the
+    vehicle's type on an open bill (reprice).
+  * A service invoice uses the item's price for the vehicle's type (pricing.py).
 
 Nothing here commits: the caller does. Problems the person can fix raise
 documents.DocumentError or stock.StockError, with a message safe to show.
 """
-from harithmapos import db, stock
+from harithmapos import db, pricing, stock
 from harithmapos.billing import invoice_totals, line_amounts, money, purchase_totals, to_decimal
 from harithmapos.documents import DocumentError, LINES, lines_of, lock, lock_line, require_draft
 from harithmapos.models import InvoiceDetail, InvoiceHead, ItemInvoiceDetail, ItemInvoiceHead, PurchaseOrderHead
@@ -114,7 +116,8 @@ def add_sale_line(document, item, quantity, extra_discount=0):
     stock.take(item, quantity, document)
     line_model = LINES[type(document)][0]
     line = line_model(item_id=item.id, quantity=quantity, item_name=item.name,
-                      unit_cost=money(to_decimal(item.unit_cost)), unit_price=money(to_decimal(item.unit_price)),
+                      unit_cost=money(to_decimal(item.unit_cost)),
+                      unit_price=pricing.price_for(item, pricing.document_type_id(document)),
                       discount_pct=to_decimal(item.discount_pct))
     set_sale_amounts(line, extra_discount)
     setattr(line, HEAD_FIELD[type(document)], document.id)
@@ -158,6 +161,25 @@ def remove_line(document, line):
         stock.put_back(line.item, line.quantity, document)
     db.session.delete(line)
     _touch(document)
+
+
+def reprice(document):
+    """The vehicle's type was changed: give the draft's lines the price for it.
+
+    Only lines whose item has prices by vehicle type; the rest keep the price
+    they were added at. Returns how many lines changed.
+    """
+    require_draft(lock(document))
+    type_id, changed = pricing.document_type_id(document), 0
+    for line in lines_of(document):
+        if line.item.prices and money(line.unit_price) != pricing.price_for(line.item, type_id):
+            line.unit_price = pricing.price_for(line.item, type_id)
+            set_sale_amounts(line)
+            line.update_dttm = utcnow()
+            changed += 1
+    if changed:
+        _touch(document)
+    return changed
 
 
 def change_quantity(document, line, step):

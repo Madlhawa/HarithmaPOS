@@ -70,6 +70,20 @@
 </div>
 {% endmacro %}
 
+{# The kind of vehicle, which decides prices. Shown only when the owner has a list of them. #}
+{% macro vehicle_type_select(prefix, value=none, wrap='mb-3') %}
+{% set types = vehicle_types() %}
+{% if types %}
+<div class="{{ wrap }}">
+    <label class="form-label" for="{{ prefix }}-vehicle_type_id">Vehicle type</label>
+    <select class="form-select" id="{{ prefix }}-vehicle_type_id" name="vehicle_type_id">
+        <option value="">Not set</option>
+        {% for t in types %}<option value="{{ t.id }}" {% if value == t.id %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+    </select>
+</div>
+{% endif %}
+{% endmacro %}
+
 {# A search-as-you-type box. Sends <name>_id (the picked row) to the server.
    show_all: list everything on focus (for short lists such as employees and bays). #}
 {% macro autocomplete(name, label, url, prefix='f', value='', id_value='', show_all=false, optional=false, placeholder='', autofocus=false, hint=none, wrap='mb-3', cls='') %}

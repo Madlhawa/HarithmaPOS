@@ -542,6 +542,9 @@ def _add_line(head):
     if item is None:
         flash("Choose the item from the list.", category='danger')
         return _invoice_page(head)
+    if isinstance(head, InvoiceHead) and item.prices and not head.vehicle.vehicle_type_id:
+        flash(f"{item.name} has prices by vehicle type. It was added at its normal price: "
+              "choose the kind of vehicle above to correct it.", category='warning')
     return _apply(head, lambda: lines.add_sale_line(head, item, form.quantity.data, form.discount_amount.data),
                   "The item could not be added.")
 

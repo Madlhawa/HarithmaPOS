@@ -1343,3 +1343,9 @@ tr.is-reversed td.num, .history li.is-reversed .num { text-decoration: line-thro
     color: #1f1600; background: #ffc83d;
 }
 @media print { .dev-site-banner { display: none; } }
+
+/* Service invoice: which vehicle type's prices are used. */
+.type-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; padding: 0.7rem 1rem; margin-bottom: 1rem; }
+.type-bar-label { font-weight: 500; margin-right: 0.35rem; }
+.type-bar .btn:disabled { opacity: 1; }
+.type-bar.is-missing { background: var(--h-amber-soft); }

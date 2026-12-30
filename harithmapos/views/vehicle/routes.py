@@ -1,11 +1,11 @@
 import logging
 
 from sqlalchemy.exc import IntegrityError
-from flask import Blueprint, flash, abort
+from flask import Blueprint, abort, flash, request
 from flask_login import login_required
 
-from harithmapos import db
-from harithmapos.models import Customer, InvoiceHead, Vehicle
+from harithmapos import db, pricing
+from harithmapos.models import Customer, InvoiceHead, Vehicle, VehicleType
 from harithmapos.timeutils import utcnow
 from harithmapos.views.vehicle.forms import VehicleForm
 from harithmapos.permissions import owner_required
@@ -15,6 +15,8 @@ import harithmapos.views.utils as utils
 logger = logging.getLogger(__name__)
 
 vehicle_blueprint = Blueprint('vehicle_blueprint', __name__)
+
+REPRICED = " The items on its open invoice now have the price for that type."
 
 
 @vehicle_blueprint.route('/app/insert_vehicle/', methods=['POST'])
@@ -36,6 +38,7 @@ def insert_vehicle():
                     model=form.model.data,
                     year=str(form.year.data) if form.year.data else None,
                     owner_id=owner.id,
+                    vehicle_type_id=pricing.valid_type_id(request.form.get('vehicle_type_id')),
                 ))
                 db.session.commit()
                 flash(f"{form.number.data} added for {owner.name}.", category='success')
@@ -71,8 +74,11 @@ def update_vehicle(vehicle_id):
                 vehicle.year = str(form.year.data) if form.year.data else None
                 vehicle.owner_id = owner.id
                 vehicle.update_dttm = utcnow()
+                repriced = 0
+                if 'vehicle_type_id' in request.form:
+                    repriced = pricing.set_vehicle_type(vehicle, pricing.valid_type_id(request.form['vehicle_type_id']))
                 db.session.commit()
-                flash(f"{vehicle.number} saved.", category='success')
+                flash(f"{vehicle.number} saved.{REPRICED if repriced else ''}", category='success')
             except IntegrityError:
                 db.session.rollback()
                 flash(f"{form.number.data} is already registered.", category='warning')
@@ -82,6 +88,23 @@ def update_vehicle(vehicle_id):
                 flash("The vehicle could not be saved. Please try again.", category='danger')
     else:
         utils.flash_form_errors(form)
+    return utils.redirect_back('customer_blueprint.customer')
+
+
+@vehicle_blueprint.route('/app/vehicle/<int:vehicle_id>/type', methods=['POST'])
+@login_required
+def set_vehicle_type(vehicle_id):
+    """The type picked on a service invoice: saved on the vehicle, and the open bill gets its prices."""
+    vehicle = db.session.get(Vehicle, vehicle_id) or abort(404)
+    type_id = pricing.valid_type_id(request.form.get('vehicle_type_id'))
+    if type_id is None:
+        flash("Choose the kind of vehicle.", category='warning')
+    else:
+        repriced = pricing.set_vehicle_type(vehicle, type_id)
+        vehicle.update_dttm = utcnow()
+        db.session.commit()
+        flash(f"{vehicle.number} is now: {db.session.get(VehicleType, type_id).name}.{REPRICED if repriced else ''}",
+              category='success')
     return utils.redirect_back('customer_blueprint.customer')
 
 

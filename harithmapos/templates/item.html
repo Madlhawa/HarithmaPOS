@@ -2,6 +2,7 @@
 {% from 'layout/macros.html' import csrf, field, select, modal, pager, search_box, post_button, rs %}
 {% block body %}
 {% set here = request.full_path %}
+{% set types = vehicle_types() %}
 <div class="page-head">
     <div><h1>Items</h1><p>Services you charge for and the stock you sell.</p></div>
     {% if is_owner() %}
@@ -27,6 +28,9 @@
         <thead><tr><th>Item</th><th class="num">In stock</th>{% if is_owner() %}<th class="num">Cost</th>{% endif %}<th class="num">Price</th>{% if is_owner() %}<th class="num">Margin</th>{% endif %}<th class="num">Discount</th>{% if is_owner() %}<th><span class="visually-hidden">Actions</span></th>{% endif %}</tr></thead>
         <tbody>
         {% for i in items.items %}
+        {% set type_prices = namespace(values={}) %}
+        {% for t in types %}{% set _ = type_prices.values.update({'price_type_' ~ t.id: ''}) %}{% endfor %}
+        {% for p in i.prices %}{% set _ = type_prices.values.update({'price_type_' ~ p.vehicle_type_id: p.unit_price|money}) %}{% endfor %}
         {% set margin = (i.unit_price or 0) - (i.unit_cost or 0) %}
         <tr>
             <td><div class="cell-main">{{ i.name }}</div><div class="cell-sub">{{ i.description or '' }}{% if i.description and i.unit_of_measure %}, {% endif %}{{ i.unit_of_measure or '' }}</div></td>
@@ -35,14 +39,14 @@
                 {% else %}<a href="{{ url_for('item_blueprint.item_stock', item_id=i.id) }}" title="Stock history of {{ i.name }}">{% if i.is_low_stock %}<span class="tag {{ 'tag-bad' if i.quantity <= 0 else 'tag-warn' }}">{{ i.quantity|qty }}</span>{% else %}{{ i.quantity|qty }}{% endif %}</a>{% endif %}
             </td>
             {% if is_owner() %}<td class="num">{{ i.unit_cost|money }}</td>{% endif %}
-            <td class="num fw-semibold">{{ i.unit_price|money }}</td>
+            <td class="num"><span class="fw-semibold">{{ i.unit_price|money }}</span>{% for p in i.prices|sort(attribute='vehicle_type.position') %}<div class="cell-sub">{{ p.vehicle_type.name }} {{ p.unit_price|money }}</div>{% endfor %}</td>
             {% if is_owner() %}<td class="num {{ 'text-danger' if margin < 0 }}">{{ margin|money }}</td>{% endif %}
             <td class="num">{% if i.discount_pct %}{{ i.discount_pct|qty }}%{% else %}<span class="text-muted">-</span>{% endif %}</td>
             {% if is_owner() %}
             <td class="cell-actions">
                 <button type="button" class="btn btn-quiet btn-sm btn-icon" title="Edit {{ i.name }}" aria-label="Edit {{ i.name }}" data-edit-modal="#itemModal"
                     data-action="{{ url_for('item_blueprint.update_item', item_id=i.id) }}"
-                    data-values='{{ {"name": i.name, "description": i.description, "unit_of_measure": i.unit_of_measure, "quantity": i.quantity|qty if i.tracks_stock else none, "unit_cost": i.unit_cost|money, "unit_price": i.unit_price|money, "discount_pct": i.discount_pct|qty if i.discount_pct else ""}|tojson|forceescape }}'><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                    data-values='{{ dict({"name": i.name, "description": i.description, "unit_of_measure": i.unit_of_measure, "quantity": i.quantity|qty if i.tracks_stock else none, "unit_cost": i.unit_cost|money, "unit_price": i.unit_price|money, "discount_pct": i.discount_pct|qty if i.discount_pct else ""}, **type_prices.values)|tojson|forceescape }}'><i class="bi bi-pencil" aria-hidden="true"></i></button>
                 {% if i.is_archived %}{{ post_button(url_for('item_blueprint.restore_item', item_id=i.id), icon='arrow-counterclockwise', cls='btn btn-quiet btn-sm btn-icon', title='Restore ' ~ i.name, next=here) }}{% else %}{{ post_button(url_for('item_blueprint.archive_item', item_id=i.id), icon='archive', cls='btn btn-quiet btn-sm btn-icon', title='Archive ' ~ i.name, confirm='Archive ' ~ i.name ~ '? It leaves the list and search and can no longer be sold or bought; old invoices and its stock history are kept.', next=here) }}{% endif %}
             </td>
             {% endif %}
@@ -77,6 +81,15 @@
         <div class="col-4">{{ field('unit_price', 'Price', prefix=prefix, kind='money', required=true, wrap='') }}</div>
         <div class="col-4">{{ field('discount_pct', 'Discount %', prefix=prefix, kind='money', placeholder='0', wrap='') }}</div>
     </div>
+    {% if types %}
+    <fieldset class="mt-3">
+        <legend class="form-label mb-1">Price by vehicle type <span class="text-muted fw-normal">optional</span></legend>
+        <div class="form-hint mt-0 mb-2">On service invoices only. Leave a box empty to charge the price above.</div>
+        <div class="row g-2">
+            {% for t in types %}<div class="col-6 col-sm-4">{{ field('price_type_' ~ t.id, t.name, prefix=prefix, kind='money', placeholder='Same', wrap='') }}</div>{% endfor %}
+        </div>
+    </fieldset>
+    {% endif %}
 {% endmacro %}
 
 {% call modal('itemNewModal', 'Add item') %}

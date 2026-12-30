@@ -127,6 +127,13 @@ def _head_summary(head):
     return f"total {_money(head.gross_price)}, paid {_money(head.paid_amount)}"
 
 
+def _item_price_label(o):
+    from sqlalchemy.orm import object_session
+    session = object_session(o)
+    item, kind = session.get(models.Item, o.item_id), session.get(models.VehicleType, o.vehicle_type_id)
+    return f"Item: {item.name if item else o.item_id}, {kind.name if kind else 'vehicle type'}", 'item', o.item_id
+
+
 def _setting_label(s):
     from harithmapos import settings as app_settings
     definition = app_settings.BY_KEY.get(s.key)
@@ -142,6 +149,10 @@ WATCHES = {
         describe=lambda o: (f"Item: {o.name}", 'item', o.id),
         summary=lambda o: f"price {_money(o.unit_price)}, cost {_money(o.unit_cost)}"
                           + (f", discount {_qty(o.discount_pct)}%" if o.discount_pct else '')),
+    models.ItemPrice: Watch(
+        'item_price', 'prices', {'unit_price': ('Price', MONEY)},
+        on_create=True, on_delete=True, describe=_item_price_label,
+        summary=lambda o: f"price {_money(o.unit_price)}"),
     models.InvoiceHead: Watch(
         'invoice', 'discounts', {'discount_amount': ('Bill discount', MONEY)},
         on_delete=True, status=True,

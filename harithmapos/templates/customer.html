@@ -1,5 +1,5 @@
 {% extends 'layout/base.html' %}
-{% from 'layout/macros.html' import csrf, field, autocomplete, modal, pager, search_box, post_button %}
+{% from 'layout/macros.html' import csrf, field, autocomplete, vehicle_type_select, modal, pager, search_box, post_button %}
 {% block body %}
 {% set here = request.full_path %}
 <div class="page-head">
@@ -33,7 +33,7 @@
                         data-action="{{ url_for('vehicle_blueprint.update_vehicle', vehicle_id=v.id) }}"
                         {% if is_owner() %}data-delete="{{ url_for('vehicle_blueprint.delete_vehicle', vehicle_id=v.id) }}"{% endif %}
                         data-service="{{ url_for('dashboard_blueprint.dashboard', new_service_vehicle=v.id) }}"
-                        data-values='{{ {"number": v.number, "make": v.make, "model": v.model, "year": v.year, "owner": c.name, "owner_id": c.id}|tojson|forceescape }}'>{{ v.number }}</button>
+                        data-values='{{ {"number": v.number, "make": v.make, "model": v.model, "year": v.year, "vehicle_type_id": v.vehicle_type_id, "owner": c.name, "owner_id": c.id}|tojson|forceescape }}'>{{ v.number }}</button>
                 {% else %}<span class="text-muted">None yet</span>{% endfor %}
                 </div>
             </td>
@@ -76,6 +76,7 @@
     <div class="row g-3">
         <div class="col-sm-6">{{ field('number', 'Vehicle number', prefix=prefix, required=true, placeholder='CAB-1234', cls='plate-input', wrap='', attrs={'maxlength': 8, 'data-autofocus': ''}) }}</div>
         <div class="col-sm-6">{{ field('year', 'Year', prefix=prefix, kind='whole', wrap='', attrs={'maxlength': 4}) }}</div>
+        <div class="col-12">{{ vehicle_type_select(prefix, wrap='') }}</div>
         <div class="col-sm-6">{{ field('make', 'Make', prefix=prefix, placeholder='Toyota', wrap='', attrs={'maxlength': 20}) }}</div>
         <div class="col-sm-6">{{ field('model', 'Model', prefix=prefix, placeholder='Axio', wrap='', attrs={'maxlength': 20}) }}</div>
     </div>

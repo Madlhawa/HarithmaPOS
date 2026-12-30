@@ -1,11 +1,13 @@
 import logging
+from decimal import Decimal, InvalidOperation
 
 from sqlalchemy import or_
 from flask_login import login_required
 from flask import Blueprint, render_template, request, flash
 
-from harithmapos import db, stock
+from harithmapos import db, pricing, stock
 from harithmapos import settings as app_settings
+from harithmapos.formfields import MAX_AMOUNT
 from harithmapos.models import InvoiceHead, Item, ItemInvoiceHead, StockMovement
 from harithmapos.timeutils import utcnow
 from harithmapos.views.item.forms import ItemCreateForm, ItemUpdateForm
@@ -43,6 +45,24 @@ def item():
     return render_template('item.html', title='Items', items=items, query=query, stock=stock)
 
 
+def _type_prices():
+    """The "price by vehicle type" boxes: ({type id: price or None}, error or None). Boxes not sent are left alone."""
+    prices = {}
+    for kind in pricing.vehicle_types():
+        typed = request.form.get(f'price_type_{kind.id}')
+        if typed is None:
+            continue
+        typed = typed.replace(',', '').replace(' ', '')
+        try:
+            price = Decimal(typed) if typed else None
+        except InvalidOperation:
+            price = Decimal(-1)
+        if price is not None and not (price.is_finite() and 0 <= price <= MAX_AMOUNT):
+            return {}, f"Price for {kind.name}: Enter an amount of 0 or more, or leave it empty."
+        prices[kind.id] = price
+    return prices, None
+
+
 def _apply_form(item, form):
     item.name = form.name.data
     item.description = form.description.data
@@ -58,7 +78,10 @@ def _apply_form(item, form):
 @owner_required
 def insert_item():
     form = ItemCreateForm()
-    if form.validate_on_submit():
+    prices, problem = _type_prices()
+    if problem:
+        flash(problem, category='danger')
+    elif form.validate_on_submit():
         try:
             item = Item(
                 name=form.name.data,
@@ -69,6 +92,7 @@ def insert_item():
                 discount_pct=form.discount_pct.data or 0,
             )
             stock.set_count(item, form.quantity.data)     # saves it, with its opening stock
+            pricing.set_prices(item, prices)
             db.session.commit()
             flash(f"{form.name.data} added.", category='success')
         except Exception:
@@ -85,9 +109,13 @@ def insert_item():
 def update_item(item_id):
     item = Item.query.get_or_404(item_id)
     form = ItemUpdateForm()
-    if form.validate_on_submit():
+    prices, problem = _type_prices()
+    if problem:
+        flash(problem, category='danger')
+    elif form.validate_on_submit():
         try:
             _apply_form(item, form)
+            pricing.set_prices(item, prices)
             item.update_dttm = utcnow()
             db.session.commit()
             flash(f"{item.name} saved.", category='success')

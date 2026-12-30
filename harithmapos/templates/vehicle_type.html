@@ -1,0 +1,50 @@
+{% extends 'layout/base.html' %}
+{% from 'layout/macros.html' import csrf, field, modal, post_button %}
+{% block body %}
+<div class="page-head">
+    <div><h1>Vehicle types</h1><p>The kinds of vehicle you charge differently for. Set the prices on the <a href="{{ url_for('item_blueprint.item') }}">Items</a> page.</p></div>
+    <div class="page-actions"><button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#typeNewModal"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add vehicle type</button></div>
+</div>
+<div class="panel">
+    {% if types %}
+    <div class="table-responsive">
+    <table class="table table-list table-hover">
+        <thead><tr><th>Name</th><th class="num">Vehicles</th><th class="num">Items with their own price</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+        <tbody>
+        {% for t in types %}
+        <tr>
+            <td class="cell-main">{{ t.name }}</td>
+            <td class="num">{{ used.get(t.id, 0) }}</td>
+            <td class="num">{{ priced.get(t.id, 0) }}</td>
+            <td class="cell-actions">
+                <button type="button" class="btn btn-quiet btn-sm btn-icon" title="Edit {{ t.name }}" aria-label="Edit {{ t.name }}" data-edit-modal="#typeModal"
+                    data-action="{{ url_for('vehicle_type_blueprint.update_vehicle_type', type_id=t.id) }}"
+                    data-values='{{ {"name": t.name, "position": t.position}|tojson|forceescape }}'><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                {{ post_button(url_for('vehicle_type_blueprint.delete_vehicle_type', type_id=t.id), icon='trash3', cls='btn btn-danger-quiet btn-sm btn-icon', title='Delete ' ~ t.name, confirm='Delete ' ~ t.name ~ '?') }}
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}
+    <div class="empty"><i class="bi bi-car-front" aria-hidden="true"></i><h3>No vehicle types</h3><p>Add them only if you charge differently for a car, a van or a bike.</p></div>
+    {% endif %}
+</div>
+{% macro type_fields(p) %}
+    {{ field('name', 'Name', prefix=p, required=true, placeholder='Double cab', attrs={'data-autofocus': '', 'maxlength': 30}) }}
+    {{ field('position', 'Order in lists', prefix=p, kind='whole', wrap='', hint='1 comes first. Leave empty to put it last.') }}
+{% endmacro %}
+{% call modal('typeNewModal', 'Add vehicle type') %}
+<form method="post" action="{{ url_for('vehicle_type_blueprint.insert_vehicle_type') }}">{{ csrf() }}
+    <div class="modal-body">{{ type_fields('tn') }}</div>
+    <div class="modal-footer"><button type="button" class="btn btn-quiet" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary">Add vehicle type</button></div>
+</form>
+{% endcall %}
+{% call modal('typeModal', 'Edit vehicle type') %}
+<form method="post" action="#">{{ csrf() }}
+    <div class="modal-body">{{ type_fields('te') }}</div>
+    <div class="modal-footer"><button type="button" class="btn btn-quiet" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary">Save</button></div>
+</form>
+{% endcall %}
+{% endblock %}

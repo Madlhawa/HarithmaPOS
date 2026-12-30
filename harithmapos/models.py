@@ -469,6 +469,7 @@ class Item(Archivable, db.Model):
     invoice_details = db.relationship('InvoiceDetail', backref='item', lazy=True)
     item_invoice_details = db.relationship('ItemInvoiceDetail', backref='item', lazy=True)
     purchase_order_details = db.relationship('PurchaseOrderDetail', backref='item', lazy=True)
+    prices = db.relationship('ItemPrice', backref='item', lazy='selectin', cascade='all, delete-orphan')
     stock_movements = db.relationship('StockMovement', backref='item', lazy='dynamic',
                                       cascade='all, delete-orphan')
 
@@ -481,6 +482,29 @@ class Item(Archivable, db.Model):
     def is_low_stock(self):
         from harithmapos import settings as app_settings
         return self.quantity is not None and self.quantity <= app_settings.low_stock_threshold()
+
+class VehicleType(db.Model):
+    """A kind of vehicle the shop charges differently for (car, van ...). The owner's list, under Setup."""
+    __tablename__ = 'vehicle_type'
+    __table_args__ = (db.UniqueConstraint('name', name='uq_vehicle_type_name'),)
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(30), nullable=False)
+    position = db.Column(db.Integer, nullable=False, default=0)
+
+
+class ItemPrice(db.Model):
+    """An item's own price for one vehicle type. Without one, the item's normal price applies (pricing.py)."""
+    __tablename__ = 'item_price'
+    __table_args__ = (
+        db.UniqueConstraint('item_id', 'vehicle_type_id', name='uq_item_price_item_type'),
+        CheckConstraint('unit_price >= 0', name='ck_item_price_not_negative'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    item_id = db.Column(db.Integer, db.ForeignKey('item.id', ondelete='CASCADE'), nullable=False)
+    vehicle_type_id = db.Column(db.Integer, db.ForeignKey('vehicle_type.id'), nullable=False)
+    unit_price = db.Column(db.Numeric(10,2), nullable=False)
+    vehicle_type = db.relationship('VehicleType', lazy='joined')
+
 
 class Supplier(Archivable, db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -573,6 +597,8 @@ class Vehicle(db.Model):
     create_dttm = db.Column(UTCDateTime(), nullable=False, default=utcnow)
     update_dttm = db.Column(UTCDateTime(), nullable=False, default=utcnow)
     owner_id = db.Column(db.Integer, db.ForeignKey('customer.id'), nullable=False, index=True)
+    vehicle_type_id = db.Column(db.Integer, db.ForeignKey('vehicle_type.id', name='fk_vehicle_vehicle_type'))
+    vehicle_type = db.relationship('VehicleType')
     invoices = db.relationship('InvoiceHead', backref='vehicle', lazy=True)
 
     @validates('number')

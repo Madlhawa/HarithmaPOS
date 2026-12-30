@@ -1,5 +1,5 @@
 {% extends 'layout/base.html' %}
-{% from 'layout/macros.html' import csrf, rs, plate, post_button, modal, field, autocomplete, payment_fields, requests_box %}
+{% from 'layout/macros.html' import csrf, rs, plate, post_button, modal, field, autocomplete, payment_fields, requests_box, vehicle_type_select %}
 
 {# Left open on the counter all day: live updates (server-sent events) refresh the board when anything
    changes; a full reload every 5 minutes is the safety net. #}
@@ -209,7 +209,8 @@
             <div class="col-sm-7">{{ field('name', 'Customer name', prefix='reg', required=true, wrap='', attrs={'data-autofocus': '', 'maxlength': 100}) }}</div>
             <div class="col-sm-5">{{ field('contact', 'Phone', prefix='reg', kind='phone', placeholder='077 123 4567', wrap='') }}</div>
             <div class="col-sm-5">{{ field('number', 'Vehicle number', prefix='reg', required=true, placeholder='CAB-1234', cls='plate-input', wrap='', attrs={'maxlength': 8}) }}</div>
-            <div class="col-sm-7">
+            <div class="col-sm-7">{{ vehicle_type_select('reg', wrap='') }}</div>
+            <div class="col-12">
                 <div class="row g-3">
                     <div class="col-5">{{ field('make', 'Make', prefix='reg', placeholder='Toyota', wrap='', attrs={'maxlength': 20}) }}</div>
                     <div class="col-4">{{ field('model', 'Model', prefix='reg', placeholder='Axio', wrap='', attrs={'maxlength': 20}) }}</div>

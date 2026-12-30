@@ -23,7 +23,15 @@
 {{ void_banner(inv, 'invoice') }}
 <div class="job">
     <div>
-        {% with add_url=url_for('invoice_blueprint.add_invoice_detail', invoice_head_id=inv.id), lines=invoice_details,
+        {% set types = vehicle_types() if inv.is_draft else [] %}
+        {% if types %}
+        <form class="panel type-bar {{ 'is-missing' if not inv.vehicle.vehicle_type_id }}" method="post" action="{{ url_for('vehicle_blueprint.set_vehicle_type', vehicle_id=inv.vehicle_id) }}">
+            {{ csrf() }}<input type="hidden" name="next" value="{{ url_for('invoice_blueprint.invoice_head_detail', invoice_head_id=inv.id) }}">
+            <span class="type-bar-label">{{ 'Prices for' if inv.vehicle.vehicle_type_id else 'What kind of vehicle is it? Prices depend on it.' }}</span>
+            {% for t in types %}<button type="submit" name="vehicle_type_id" value="{{ t.id }}" class="btn btn-sm {{ 'btn-primary' if t.id == inv.vehicle.vehicle_type_id else 'btn-quiet' }}" {% if t.id == inv.vehicle.vehicle_type_id %}aria-pressed="true" disabled{% endif %}>{{ t.name }}</button>{% endfor %}
+        </form>
+        {% endif %}
+        {% with add_url=url_for('invoice_blueprint.add_invoice_detail', invoice_head_id=inv.id), price_type=inv.vehicle.vehicle_type_id, lines=invoice_details,
                 inc_endpoint='invoice_blueprint.increase_quantity_invoice_detail', dec_endpoint='invoice_blueprint.decrease_quantity_invoice_detail',
                 del_endpoint='invoice_blueprint.delete_invoice_detail', line_arg='invoice_detail_id', locked=not inv.is_draft %}
         {% include 'invoice/_lines.html' %}

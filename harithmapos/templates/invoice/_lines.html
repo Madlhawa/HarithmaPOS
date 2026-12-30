@@ -8,7 +8,7 @@
         <form method="post" action="{{ add_url }}" data-entry>
             {{ csrf() }}
             <div class="entry">
-                {{ autocomplete('item', 'Add a service or item', url_for('search_blueprint.search_Items'), prefix='add', placeholder='Type a name, e.g. body wash or engine oil', autofocus=true, wrap='') }}
+                {{ autocomplete('item', 'Add a service or item', url_for('search_blueprint.search_Items', vehicle_type=price_type or none), prefix='add', placeholder='Type a name, e.g. body wash or engine oil', autofocus=true, wrap='') }}
                 <div>
                     <label class="form-label" for="add-quantity">Quantity</label>
                     <div class="input-group">

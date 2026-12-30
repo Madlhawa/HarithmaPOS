@@ -140,7 +140,7 @@
             var query = input.value.trim();
             if (!query && !showAll) { close(); return; }
             var id = ++requestId;
-            fetch(url + '?q=' + encodeURIComponent(query), {
+            fetch(url + (url.indexOf('?') < 0 ? '?' : '&') + 'q=' + encodeURIComponent(query), {
                 headers: { 'Accept': 'application/json' },
                 credentials: 'same-origin'
             })

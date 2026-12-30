@@ -205,6 +205,15 @@ data-requests="{{ requests_json(invoice) }}"
                         <div class="col-7"><label class="form-label" for="fl-name">Owner's name</label><input type="text" class="form-control" id="fl-name" name="name" maxlength="100" autocapitalize="words"></div>
                         <div class="col-5"><label class="form-label" for="fl-contact">Phone</label><input type="tel" class="form-control" id="fl-contact" name="contact" inputmode="tel" placeholder="077…"></div>
                     </div>
+                    {% set types = vehicle_types() %}
+                    {% if types %}
+                    <fieldset class="fl-field mt-3 mb-0">
+                        <legend>Kind of vehicle</legend>
+                        <div class="fl-chips">
+                            {% for t in types %}<label class="fl-chip"><input type="radio" name="vehicle_type_id" value="{{ t.id }}"><span>{{ t.name }}</span></label>{% endfor %}
+                        </div>
+                    </fieldset>
+                    {% endif %}
                 </div>
                 <fieldset class="fl-field">
                     <legend>Wash bay</legend>

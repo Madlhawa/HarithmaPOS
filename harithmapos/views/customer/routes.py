@@ -4,7 +4,7 @@ from sqlalchemy import func, or_
 from flask import Blueprint, render_template, request, redirect, url_for, flash, abort
 from flask_login import login_required
 
-from harithmapos import db
+from harithmapos import db, pricing
 from harithmapos.models import Customer, Vehicle
 from harithmapos.textutils import normalize_phone
 from harithmapos.timeutils import utcnow
@@ -106,6 +106,7 @@ def quick_register():
             model=form.model.data,
             year=str(form.year.data) if form.year.data else None,
             owner_id=customer.id,
+            vehicle_type_id=pricing.valid_type_id(request.form.get('vehicle_type_id')),
         )
         db.session.add(vehicle)
         db.session.commit()   # customer and vehicle together, or neither

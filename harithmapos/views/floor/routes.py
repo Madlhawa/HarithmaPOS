@@ -12,7 +12,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import and_, func, or_
 
-from harithmapos import config, db, job_requests
+from harithmapos import config, db, job_requests, pricing
 from harithmapos.models import Customer, Employee, InvoiceHead, InvoiceStatusLog, Vehicle, WashBay
 from harithmapos.textutils import normalize_phone, normalize_plate
 from harithmapos.timeutils import local_day_bounds_utc, utcnow
@@ -243,7 +243,8 @@ def add():
                 customer = new_customer = Customer(name=name[:100], contact=phone)
                 db.session.add(customer)
                 db.session.flush()
-            vehicle = Vehicle(number=number, owner_id=customer.id)
+            vehicle = Vehicle(number=number, owner_id=customer.id,
+                              vehicle_type_id=pricing.valid_type_id(request.form.get('vehicle_type_id')))
             db.session.add(vehicle)
             db.session.flush()
         invoice = InvoiceHead(
