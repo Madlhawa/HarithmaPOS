@@ -16,7 +16,9 @@ Nothing here commits: the caller does.
 """
 from decimal import Decimal
 
-from harithmapos import config, stock
+from sqlalchemy.exc import InvalidRequestError
+
+from harithmapos import config, db, stock
 from harithmapos.models import (
     DOC_COMPLETED, DOC_VOID, InvoiceDetail, InvoiceHead, ItemInvoiceDetail, ItemInvoiceHead,
     PurchaseOrderDetail, PurchaseOrderHead,
@@ -48,6 +50,26 @@ def lines_of(document):
     return model.query.filter(column == document.id).order_by(model.id).all()
 
 
+def lock(document):
+    """Hold the document's row until the commit, and see its state as it is now.
+
+    Two people completing, voiding or changing lines on the same bill at the
+    same moment take turns, and the second one works from what the first saved.
+    """
+    db.session.flush()
+    db.session.refresh(document, attribute_names=['doc_status'], with_for_update=True)
+    return document
+
+
+def lock_line(document, line):
+    """Lock the document, then read the line fresh. Refuses if someone else just removed it."""
+    lock(document)
+    try:
+        db.session.refresh(line)
+    except InvalidRequestError:
+        raise DocumentError("Someone else has just removed that line.") from None
+
+
 def require_draft(document):
     """Refuse any change to lines, prices, discounts or the other party once it is not a draft."""
     if document.is_void:
@@ -59,7 +81,7 @@ def require_draft(document):
 
 def complete(document, user=None):
     """Draft -> completed. Returns True if a service invoice's job had to be marked Done."""
-    require_draft(document)
+    require_draft(lock(document))
     if not lines_of(document):
         raise DocumentError(f"Add at least one item before completing {label(document).lower()}.")
     document.doc_status = DOC_COMPLETED
@@ -73,6 +95,7 @@ def complete(document, user=None):
 
 def void(document, reason, user=None):
     """Draft or completed -> void, putting stock back. The document must hold no money."""
+    lock(document)
     if document.is_void:
         raise DocumentError(f"{label(document)} is already void.")
     reason = (reason or '').strip()
@@ -84,8 +107,11 @@ def void(document, reason, user=None):
         raise DocumentError(f"{config.CURRENCY} {paid:,.2f} has been {verb} on {label(document).lower()}. "
                             "Refund or reverse those payments first, then void it.")
     _, _, sign = LINES[type(document)]
-    for line in lines_of(document):
-        stock.adjust(line.item, -sign * line.quantity, 'void', document, user=user)   # undo what adding the line did
+    try:
+        for line in lines_of(document):
+            stock.adjust(line.item, -sign * line.quantity, 'void', document, user=user)   # undo what adding the line did
+    except stock.StockError as exc:
+        raise DocumentError(str(exc)) from exc
     document.doc_status = DOC_VOID
     document.voided_dttm = document.update_dttm = utcnow()
     document.voided_by_id = getattr(user, 'id', None)

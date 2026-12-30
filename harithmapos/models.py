@@ -107,7 +107,7 @@ class InvoiceStatusLog(db.Model):
     __tablename__ = 'invoice_status_log'
     id = db.Column(db.Integer, primary_key=True)
     previous_invoice_status_log_id = db.Column(db.Integer, db.ForeignKey('invoice_status_log.id'))
-    invoice_id = db.Column(db.Integer, db.ForeignKey('invoice_head.id'))
+    invoice_id = db.Column(db.Integer, db.ForeignKey('invoice_head.id'), index=True)
     service_status = db.Column(db.Integer)
     employee_id = db.Column(db.Integer, db.ForeignKey('employee.id'))
     created_dttm = db.Column(UTCDateTime(), nullable=False, default=utcnow)
@@ -174,7 +174,7 @@ def _paid_column(document_id, link, paying_direction):
 
 class PurchaseOrderHead(DocumentState, db.Model):
     id =  db.Column(db.Integer, primary_key=True)
-    supplier_id = db.Column(db.Integer, db.ForeignKey('supplier.id'), nullable=False)
+    supplier_id = db.Column(db.Integer, db.ForeignKey('supplier.id'), nullable=False, index=True)
     supplier_invoice_id = db.Column(db.String(255))
     total_price = db.Column(db.Numeric(10,2), default=0)
     discount_pct = db.Column(db.Numeric(10,2), default=0)
@@ -203,9 +203,10 @@ class SoldAs:
 
 
 class PurchaseOrderDetail(SoldAs, db.Model):
+    __table_args__ = (CheckConstraint('quantity > 0', name='ck_purchase_order_detail_quantity'),)
     id = db.Column(db.Integer, primary_key=True)
-    purchase_order_head_id = db.Column(db.Integer, db.ForeignKey('purchase_order_head.id'), nullable=False)
-    item_id = db.Column(db.Integer, db.ForeignKey('item.id'), nullable=False)
+    purchase_order_head_id = db.Column(db.Integer, db.ForeignKey('purchase_order_head.id'), nullable=False, index=True)
+    item_id = db.Column(db.Integer, db.ForeignKey('item.id'), nullable=False, index=True)
     quantity = db.Column(db.Numeric(10,4), nullable=False)
     total_cost = db.Column(db.Numeric(10,2), nullable=False)
     total_price = db.Column(db.Numeric(10,2), nullable=False)
@@ -228,13 +229,13 @@ class WashBay(db.Model):
 
 class ItemInvoiceHead(DocumentState, db.Model):
     id =  db.Column(db.Integer, primary_key=True)
-    customer_id = db.Column(db.Integer, db.ForeignKey('customer.id'))
+    customer_id = db.Column(db.Integer, db.ForeignKey('customer.id'), index=True)
     discount_amount = db.Column(db.Numeric(10,2), default=0)
     total_cost = db.Column(db.Numeric(10,2), default=0)
     total_price = db.Column(db.Numeric(10,2), default=0)
     total_discount = db.Column(db.Numeric(10,2), default=0)
     gross_price = db.Column(db.Numeric(10,2), default=0)
-    created_dttm = db.Column(UTCDateTime(), nullable=False, default=utcnow)
+    created_dttm = db.Column(UTCDateTime(), nullable=False, default=utcnow, index=True)
     update_dttm = db.Column(UTCDateTime(), nullable=False, default=utcnow)
     invoice_details = db.relationship('ItemInvoiceDetail', backref='item_invoice', lazy=True)
     payments = db.relationship('Payment', backref='item_invoice', lazy=True, order_by='Payment.id')
@@ -246,9 +247,13 @@ class ItemInvoiceHead(DocumentState, db.Model):
 
 
 class ItemInvoiceDetail(SoldAs, db.Model):
+    __table_args__ = (
+        CheckConstraint('quantity > 0', name='ck_item_invoice_detail_quantity'),
+        CheckConstraint('discount_amount >= 0 AND discount_amount <= total_price', name='ck_item_invoice_detail_discount'),
+    )
     id = db.Column(db.Integer, primary_key=True)
-    item_invoice_head_id = db.Column(db.Integer, db.ForeignKey('item_invoice_head.id'))
-    item_id = db.Column(db.Integer, db.ForeignKey('item.id'), nullable=False)
+    item_invoice_head_id = db.Column(db.Integer, db.ForeignKey('item_invoice_head.id'), index=True)
+    item_id = db.Column(db.Integer, db.ForeignKey('item.id'), nullable=False, index=True)
     quantity = db.Column(db.Numeric(10,4), nullable=False)
     total_cost = db.Column(db.Numeric(10,2), nullable=False)
     total_price = db.Column(db.Numeric(10,2), nullable=False)
@@ -261,8 +266,8 @@ class ItemInvoiceDetail(SoldAs, db.Model):
 
 class InvoiceHead(DocumentState, db.Model):
     id =  db.Column(db.Integer, primary_key=True)
-    customer_id = db.Column(db.Integer, db.ForeignKey('customer.id'), nullable=False)
-    vehicle_id = db.Column(db.Integer, db.ForeignKey('vehicle.id'), nullable=False)
+    customer_id = db.Column(db.Integer, db.ForeignKey('customer.id'), nullable=False, index=True)
+    vehicle_id = db.Column(db.Integer, db.ForeignKey('vehicle.id'), nullable=False, index=True)
     # Empty while the vehicle waits in the queue; job_status.change() asks for them when work starts.
     washbay_id = db.Column(db.Integer, db.ForeignKey('wash_bay.id'))
     employee_id = db.Column(db.Integer, db.ForeignKey('employee.id'))
@@ -277,7 +282,7 @@ class InvoiceHead(DocumentState, db.Model):
     total_price = db.Column(db.Numeric(10,2), default=0)
     total_discount = db.Column(db.Numeric(10,2), default=0)
     gross_price = db.Column(db.Numeric(10,2), default=0)
-    created_dttm = db.Column(UTCDateTime(), nullable=False, default=utcnow)
+    created_dttm = db.Column(UTCDateTime(), nullable=False, default=utcnow, index=True)
     update_dttm = db.Column(UTCDateTime(), nullable=False, default=utcnow)
     invoice_details = db.relationship('InvoiceDetail', backref='invoice', lazy=True)
     payments = db.relationship('Payment', backref='invoice', lazy=True, order_by='Payment.id')
@@ -333,9 +338,13 @@ class InvoiceHead(DocumentState, db.Model):
 
 
 class InvoiceDetail(SoldAs, db.Model):
+    __table_args__ = (
+        CheckConstraint('quantity > 0', name='ck_invoice_detail_quantity'),
+        CheckConstraint('discount_amount >= 0 AND discount_amount <= total_price', name='ck_invoice_detail_discount'),
+    )
     id = db.Column(db.Integer, primary_key=True)
-    invoice_head_id = db.Column(db.Integer, db.ForeignKey('invoice_head.id'))
-    item_id = db.Column(db.Integer, db.ForeignKey('item.id'), nullable=False)
+    invoice_head_id = db.Column(db.Integer, db.ForeignKey('invoice_head.id'), index=True)
+    item_id = db.Column(db.Integer, db.ForeignKey('item.id'), nullable=False, index=True)
     quantity = db.Column(db.Numeric(10,4), nullable=False)
     total_cost = db.Column(db.Numeric(10,2), nullable=False)
     total_price = db.Column(db.Numeric(10,2), nullable=False)
@@ -414,6 +423,8 @@ class StockMovement(db.Model):
 
 
 class Item(Archivable, db.Model):
+    # The last word on stock: whatever the app does, a sale can't take what isn't there.
+    __table_args__ = (CheckConstraint('quantity >= 0', name='ck_item_quantity_not_negative'),)
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(100), nullable=False)
     description = db.Column(db.String(255))
@@ -507,7 +518,7 @@ class User(db.Model, UserMixin):
 class Customer(Archivable, db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(100), nullable=False)
-    contact = db.Column(db.String(10))
+    contact = db.Column(db.String(10), index=True)
     address = db.Column(db.String(255))
     email = db.Column(db.String(150))
     create_dttm = db.Column(UTCDateTime(), nullable=False, default=utcnow)
@@ -530,7 +541,7 @@ class Vehicle(db.Model):
     year = db.Column(db.String(4))
     create_dttm = db.Column(UTCDateTime(), nullable=False, default=utcnow)
     update_dttm = db.Column(UTCDateTime(), nullable=False, default=utcnow)
-    owner_id = db.Column(db.Integer, db.ForeignKey('customer.id'), nullable=False)
+    owner_id = db.Column(db.Integer, db.ForeignKey('customer.id'), nullable=False, index=True)
     invoices = db.relationship('InvoiceHead', backref='vehicle', lazy=True)
 
     @validates('number')

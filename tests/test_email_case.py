@@ -32,7 +32,7 @@ def test_database_refuses_capitals(app):
         with pytest.raises(IntegrityError):
             db.session.execute(db.text(
                 "INSERT INTO \"user\" (email, name, password, role, active, create_dttm, update_dttm) "
-                "VALUES ('Caps@Example.com', 'Caps', 'x', 'staff', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"))
+                "VALUES ('Caps@Example.com', 'Caps', 'x', 'staff', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"))
         db.session.rollback()
 
 

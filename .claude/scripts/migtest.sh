@@ -6,11 +6,15 @@
 #   .claude/scripts/migtest.sh db <args>  run `flask db <args>` against an existing copy
 #   .claude/scripts/migtest.sh drop       drop the copy
 #
+# MIGTEST_FROM=dev copies the dev site's database (harithma_dev) instead: it has more data in it.
+#
 # Prints no secret values. Refuses to run unless the database address names the copy.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 COPY_DB=harithma_migtest
-LIVE_DB=harithma_pos
+LIVE_DB=harithma_pos            # the name in production's .env, swapped for the copy's
+SOURCE_DB=$LIVE_DB
+[[ "${MIGTEST_FROM:-}" == dev ]] && SOURCE_DB=harithma_dev
 
 psql_as_postgres() { (cd /tmp && sudo -u postgres "$@"); }
 
@@ -36,13 +40,13 @@ PY
     return $status
 }
 
-live_version() { psql_as_postgres psql -d "$LIVE_DB" -Atc 'select version_num from alembic_version'; }
+live_version() { psql_as_postgres psql -d "$SOURCE_DB" -Atc 'select version_num from alembic_version'; }
 
 make_copy() {
     psql_as_postgres dropdb --if-exists "$COPY_DB" 2>/dev/null || true
     psql_as_postgres createdb -O harithma_user "$COPY_DB"
     # "errors ignored on restore: 2" is expected (ownership of extensions) and harmless.
-    psql_as_postgres pg_dump -Fc "$LIVE_DB" | (cd /tmp && sudo -u postgres pg_restore -d "$COPY_DB" --no-owner --role=harithma_user) 2>&1 | tail -1 || true
+    psql_as_postgres pg_dump -Fc "$SOURCE_DB" | (cd /tmp && sudo -u postgres pg_restore -d "$COPY_DB" --no-owner --role=harithma_user) 2>&1 | tail -1 || true
 }
 
 case "${1:-}" in
@@ -50,7 +54,7 @@ case "${1:-}" in
     drop) psql_as_postgres dropdb --if-exists "$COPY_DB" && echo "Copy dropped." ;;
     ""|keep)
         before=$(live_version)
-        echo "Live database is at $before."
+        echo "$SOURCE_DB is at $before."
         make_copy
         failed=""
         echo "--- heads"; flask_db_on_copy heads || failed="heads"
@@ -66,7 +70,7 @@ case "${1:-}" in
         fi
         echo "Copy is at $(psql_as_postgres psql -d "$COPY_DB" -Atc 'select version_num from alembic_version')."
         after=$(live_version)
-        [[ "$after" == "$before" ]] && echo "Live database unchanged ($after)." || echo "WARNING: live database changed: $before -> $after"
+        [[ "$after" == "$before" ]] && echo "$SOURCE_DB unchanged ($after)." || echo "WARNING: $SOURCE_DB changed: $before -> $after"
         if [[ "${1:-}" == keep ]]; then
             echo "Copy kept as $COPY_DB. Drop it with: .claude/scripts/migtest.sh drop"
         else

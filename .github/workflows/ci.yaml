@@ -69,9 +69,40 @@ jobs:
               out.write(f"### Tests\n{passed} passed, {failed} failed, {skipped} skipped in {seconds}s\n")
           PY
 
+  # The same tests on PostgreSQL, the database the sites use, on tables built by running every
+  # migration from nothing. Also tests what SQLite can't: row locks and the payment trigger.
+  test-postgres:
+    name: Tests on PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:14          # same as the server
+        env:
+          POSTGRES_USER: tester
+          POSTGRES_PASSWORD: tester   # exists only inside this job
+          POSTGRES_DB: harithma_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U tester -d harithma_test" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Install
+        run: pip install -r requirements-dev.txt
+      - name: Run the tests
+        env:
+          HARITHMA_TEST_DATABASE_URI: postgresql://tester:tester@localhost:5432/harithma_test
+        run: python -m pytest -q tests
+
   deploy:
     name: Deploy to ${{ github.ref == 'refs/heads/main' && 'harithma.lk' || 'dev.harithma.lk' }}
-    needs: test
+    needs: [test, test-postgres]
     if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     timeout-minutes: 15

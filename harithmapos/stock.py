@@ -71,14 +71,22 @@ def _record(item, change, kind, document=None, note=None, user=None):
 
 
 def adjust(item, change, kind, document=None, note=None, user=None):
-    """Add `change` (negative to remove) to a stock item and write it down. No check: see take()."""
+    """Add `change` (negative to remove) to a stock item and write it down.
+
+    Stock never goes below zero (the database refuses it too): taking back a
+    delivery that has partly been sold raises StockError.
+    """
     if item is None or not item.tracks_stock:
         return
     change = to_decimal(change)
     if not change:
         return
     item = _locked(item)
-    item.quantity = to_decimal(item.quantity) + change
+    left = to_decimal(item.quantity)
+    if left + change < 0:
+        raise StockError(f"Only {qty_text(left)} of {item.name} left in stock, so {qty_text(-change)} can't be taken off. "
+                         "If the count is wrong, correct it on the Items page first.")
+    item.quantity = left + change
     item.update_dttm = utcnow()
     _record(item, change, kind, document, note, user)
 

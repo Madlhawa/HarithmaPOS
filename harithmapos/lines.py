@@ -20,7 +20,7 @@ documents.DocumentError or stock.StockError, with a message safe to show.
 """
 from harithmapos import db, stock
 from harithmapos.billing import invoice_totals, line_amounts, money, purchase_totals, to_decimal
-from harithmapos.documents import DocumentError, LINES, lines_of, require_draft
+from harithmapos.documents import DocumentError, LINES, lines_of, lock, lock_line, require_draft
 from harithmapos.models import InvoiceDetail, InvoiceHead, ItemInvoiceDetail, ItemInvoiceHead, PurchaseOrderHead
 from harithmapos.timeutils import utcnow
 
@@ -106,7 +106,7 @@ def _require_current(item):
 
 def add_sale_line(document, item, quantity, extra_discount=0):
     """Sell `quantity` of `item` on a service invoice or item sale. Returns the new line."""
-    require_draft(document)
+    require_draft(lock(document))
     _require_current(item)
     quantity = to_decimal(quantity)
     if quantity <= 0:
@@ -125,7 +125,7 @@ def add_sale_line(document, item, quantity, extra_discount=0):
 
 def add_purchase_line(order, item, quantity, unit_cost=None):
     """Buy in `quantity` of `item` at `unit_cost` (default: the item's cost). Returns the new line."""
-    require_draft(order)
+    require_draft(lock(order))
     _require_current(item)
     if not item.tracks_stock:
         raise DocumentError(f"{item.name} is set up as a service with no stock. "
@@ -150,6 +150,7 @@ def add_purchase_line(order, item, quantity, unit_cost=None):
 
 def remove_line(document, line):
     """Take a line off the document and undo its stock movement."""
+    lock_line(document, line)
     require_draft(document)
     if is_purchase(document):
         stock.unreceive(line.item, line.quantity, document)
@@ -161,6 +162,7 @@ def remove_line(document, line):
 
 def change_quantity(document, line, step):
     """One more (step=1) or one less (step=-1) on a line."""
+    lock_line(document, line)
     require_draft(document)
     step = to_decimal(step)
     new_quantity = to_decimal(line.quantity) + step
