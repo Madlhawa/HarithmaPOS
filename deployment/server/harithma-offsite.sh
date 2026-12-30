@@ -4,7 +4,7 @@
 #
 # Installed as /usr/local/bin/harithma-offsite (root-owned copy):
 #   sudo install -o root -g root -m 755 deployment/server/harithma-offsite.sh /usr/local/bin/harithma-offsite
-# Connect it once with harithma-offsite-connect (see docs/DEPLOYMENT.md "Off-server backups").
+# Connect it once with harithma-offsite-connect (docs/DEPLOYMENT.md section 4, "Google Drive backups").
 #
 # In Drive (folder HarithmaPOS-backups, file names and contents encrypted by rclone crypt):
 #   nightly/   every nightly backup for 31 days, then the 1st of each month for 400 days

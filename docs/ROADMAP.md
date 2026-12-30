@@ -4,7 +4,7 @@
 
 The site is now on HTTPS with nightly backups, and the owner has sales reporting and full staff payroll. What matters most next:
 
-1. Finish the last safety items that need an account or decision from the owner (off-server backups, uptime alerts, the GitHub deploy workflow).
+1. Finish the last safety items that need an account or decision from the owner (uptime alerts).
 2. Close the gaps from the 16 November code review that can silently produce wrong data: tests on PostgreSQL, stock changes that can race, and two people editing the same invoice (section 1).
 3. Bring customers back with **service reminder SMS** and **vehicle history**.
 4. Add the remaining money views (profit after expenses, exports).
@@ -17,6 +17,7 @@ The site is now on HTTPS with nightly backups, and the owner has sales reporting
 
 | Date | Change |
 |---|---|
+| 28 Nov 2026 | **Ready for the shop.** Production started fresh (only the user accounts and settings kept); a **dev site** (dev.harithma.lk, branch `dev`, its own data and password, never texts customers) where every change is tried first, and releases to production only through a pull request the owner merges. Backups are copied every night, **encrypted, to the shop's Google Drive** (a restore from Drive was tested). A public **privacy page**; *Staff sign in* moved to the home page footer. `deployment/deploy.sh` now builds all of this on a new server, including restoring from Drive. |
 | 16 Nov 2026 | **Queue without a bay or employee.** A vehicle can wait in the queue with no bay and nobody assigned (floor board: *Later*; new invoice: leave them empty). They are asked for when work starts: vacuuming and washing need both, polishing needs someone, Ready needs neither. Unassigned cards show *Choose bay and bring in*, and reports list such jobs as *Not assigned* / *No bay*. |
 | 16 Nov 2026 | **One vehicle per plate.** A plate can be registered once: CAB-1234, CAB 1234 and cab1234 count as the same plate, and the database refuses a second vehicle with it. Typing a known plate on the floor board or quick register uses the registered vehicle (bringing back an archived owner), and the vehicle search finds plates typed without the dash. A phone number may be shared (family, company cars), so saving a customer whose number another customer has only shows a warning naming them. |
 | 16 Nov 2026 | **Archive instead of delete.** Customers, items and suppliers are archived, never deleted: they leave the lists and search boxes but stay on every invoice, order and payment, and each list has an *Archived* view with **Restore**. A returning customer or supplier comes back by itself when a job, sale, vehicle or order is made for them; archived items can't be sold or bought until restored. Employees are marked as left instead of deleted, and people who left no longer appear in the employee picker. |
@@ -61,7 +62,6 @@ Tests: 144 automated tests cover billing, roles, settings, reports and payroll.
 
 | Item | Status | What is left | Effort |
 |---|---|---|---|
-| Off-server backup copy | **Needs the owner** | Nightly backups are still on the droplet itself. Choose a destination: DigitalOcean droplet backups (switch on in the DigitalOcean account), DigitalOcean Spaces, or Google Drive. | S |
 | Backup restore test | Not started | Nobody has proved a backup can be restored. A weekly job that restores the latest dump into a scratch database and checks row counts, with an alert if it fails. | S |
 | Uptime alerts | **Needs the owner** | Create a free UptimeRobot or Better Stack account and point it at https://harithma.lk. | S |
 | Purge cached old commits on GitHub | **Needs the owner** | Old commits with the removed database files can still be fetched by ID. Ask GitHub Support to purge cached views for Madlhawa/HarithmaPOS. Change the owner password if it was reused. | S |
@@ -240,7 +240,7 @@ Attendance and payroll are live. Possible follow-ups:
 
 | Phase | Items |
 |---|---|
-| **Now** (owner actions, ~1 day) | Off-server backups, uptime alerts, GitHub cache purge. |
+| **Now** (owner actions, ~1 day) | Uptime alerts, GitHub cache purge. |
 | **Then** (~1–2 weeks) | Tests on PostgreSQL, stock race, edit conflicts, indexes, error tracker, health check, backup restore test, the small security items (1a) |
 | **Next** (~3–4 weeks) | Service reminder SMS, vehicle history and customer profile, profit after expenses, daily summary, export. |
 | **Soon after** | PostgreSQL and Python upgrade, background jobs, staging copy, browser tests, linting and coverage, gapless invoice numbers. |
